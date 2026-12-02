@@ -316,6 +316,7 @@ html, body { height:auto; min-height:100%; overflow:auto; overscroll-behavior:au
 <div class="seg hidden" id="iHRango" role="group" aria-label="Periodo del histórico"><button data-hr="7d" aria-pressed="false">7 días</button><button data-hr="1m" aria-pressed="true">1 mes</button><button data-hr="3m" aria-pressed="false">3 meses</button><button data-hr="1y" aria-pressed="false">1 año</button><button data-hr="3y" aria-pressed="false">3 años</button></div>
 <button class="btn sm" id="iAdd" type="button">+ Añadir ingreso</button>
 <button class="btn2 hidden" id="iChange" type="button" title="Cambiar el código de acceso a los ingresos">Cambiar código</button>
+<select id="iCatF" class="sort hidden" aria-label="Filtrar ingresos por categoría" style="font-size:13px;padding:6px 8px;margin-left:auto"></select>
 </div>
 <div id="iMsg" class="card hidden" style="flex:none;color:var(--bad);font-size:13px"></div>
 <section class="card hero">
@@ -742,6 +743,7 @@ setView();
 const SB = { url:'https://gzewqeoqsgoljzuglwpc.supabase.co', key:'sb_publishable_d2gsiwOPJwDyoKoIjgKIvA_WbVyoBJf' };
 const ing = { anio:null, items:[], fondos:[], estado:'idle', msg:'', hayCodigo:null, code:LS('ingCode') || '', gran:LS('iGran') === 'y' ? 'y' : 'm', selKey:null, fresh:true, editId:null, sub:['aport', 'fondos', 'planes', 'resumen'].includes(LS('iSub')) ? LS('iSub') : 'aport', horizonte:['5', '10', '20', '30'].includes(LS('iHor')) ? LS('iHor') : '10', fondoSel:null, pat:[], esub:LS('eSub') === 'largo' ? 'largo' : 'resumen', est:{ main:{ k:null, d:1 }, lg:{ k:null, d:1 }, sim:{ k:null, d:1 } }, simF:LS('simF') || '2028-05-06', rsub:['estado', 'sim'].includes(LS('rSub')) ? LS('rSub') : 'graf', vista:LS('iVista') === 'dia' ? 'dia' : 'mes', diaMes:null };
 ing.hr = ['7d', '1m', '3m', '1y', '3y'].includes(LS('iHr')) ? LS('iHr') : '1m';   // periodo del histórico de un fondo
+ing.catF = LS('iCatF') || '';   // categoría de ingresos filtrada en Resumen ('' = todas)
 const TOPE_RESUMEN = 5000;   // máximo visible en la gráfica mes a mes del Resumen (€)
 const modoIng = () => sag.view === 'inv' ? 'inversion' : 'ingreso';  // la pestaña Resumen gestiona ingresos; Inversión, inversiones
 const CATS_ING = { ingreso:['Nómina', 'Paga extra', 'Alquiler', 'Devolución', 'Intereses', 'Otros'],
@@ -1534,6 +1536,7 @@ $('iAdd').disabled = ing.estado !== 'ok'; $('iAdd').textContent = !res && ing.su
 $('iAdd').classList.toggle('hidden', (!res && ing.sub === 'resumen') || (estado && ing.rsub === 'sim'));
 if (estado) $('iAdd').textContent = '+ Añadir fila';   // el resumen de inversiones solo se consulta
 $('iChange').classList.toggle('hidden', ing.estado !== 'ok');
+$('iCatF').classList.toggle('hidden', !(res && ing.estado === 'ok' && !estado));
 $('iListT').textContent = X.lista;
 const modoFondos = !res && ['fondos', 'planes', 'resumen'].includes(ing.sub) && ing.estado === 'ok';
 $('iSub').classList.toggle('hidden', res || ing.estado !== 'ok');
@@ -1558,13 +1561,20 @@ const todos = [...ing.items.flatMap(t => ocurrencias(t, hoyStr())), ...aportesFo
 if (estado) { pintarEstado(); return; }
 if (modoFondos) { pintarFondos(); pintarProy(); return; }
 const quien = t => state.who === 'Total' || t.p === state.who;
-const its = res ? todos.filter(t => t.tipo === 'ingreso' && quien(t)) : todos.filter(t => t.tipo === 'inversion');
-const invs = res && vistaFan() ? todos.filter(t => t.tipo === 'inversion') : [];
+const catDe = t => t.cat || 'Sin categoría';
+if (res) {   // filtro por categoría de ingresos: con una elegida solo se ven esos ingresos (sin gastos, Sagunto ni inversión)
+const cs = [...new Set(todos.filter(t => t.tipo === 'ingreso').map(catDe))].sort((a, b) => a.localeCompare(b, 'es'));
+if (ing.catF && !cs.includes(ing.catF)) { ing.catF = ''; LSset('iCatF', null); }
+$('iCatF').innerHTML = '<option value="">Todas las categorías</option>' + cs.map(c => `<option value="${esc(c)}"${c === ing.catF ? ' selected' : ''}>${esc(c)}</option>`).join('');
+}
+const catF = res ? ing.catF : '';
+const its = res ? todos.filter(t => t.tipo === 'ingreso' && quien(t) && (!catF || catDe(t) === catF)) : todos.filter(t => t.tipo === 'inversion');
+const invs = res && vistaFan() && !catF ? todos.filter(t => t.tipo === 'inversion') : [];
 const kf = d => yr ? d.slice(0, 4) : d.slice(0, 7);
 const suma = (arr, f) => { const o = {}; arr.forEach(t => o[kf(t.d)] = (o[kf(t.d)] || 0) + f(t)); return o; };
 const by = suma(its, t => t.amount), iby = suma(invs, t => t.amount);
-const gby = res ? suma(GASTOS.filter(t => importe(t) > 0).map(t => ({ d:t.d, a:importe(t) })), t => t.a) : {};
-const sby = res ? suma(gastosSagunto().map(t => ({ d:t.d, a:t.total })), t => t.a) : {};   // Sagunto va aparte de los gastos
+const gby = res && !catF ? suma(GASTOS.filter(t => importe(t) > 0).map(t => ({ d:t.d, a:importe(t) })), t => t.a) : {};
+const sby = res && !catF ? suma(gastosSagunto().map(t => ({ d:t.d, a:t.total })), t => t.a) : {};   // Sagunto va aparte de los gastos
 const kk = [...its, ...invs].map(t => kf(t.d)).sort();
 const first = kk.length ? kk[0] : kf(hm), lastK = kk.length ? kk[kk.length - 1] : kf(hm);
 const end = lastK > kf(hm) ? lastK : kf(hm);
@@ -1584,11 +1594,17 @@ const total = vals[i];
 const nIng = its.filter(t => kf(t.d) === keys[i]);
 const sumAll = vals.reduce((s, v) => s + v, 0);
 const kBase = mesAnio ? keys.filter(k => k <= hm) : keys, promedio = a => kBase.length ? kBase.reduce((t, k) => t + a[keys.indexOf(k)], 0) / kBase.length : 0;
-$('iLabel').textContent = (res ? 'Ingresos' : 'Inversión') + ' · ' + lbl + (!res ? ' · ' + (miembroFan() || 'Fan') : state.who === 'Total' ? ' · grupo' : ' · ' + state.who);
+$('iLabel').textContent = (res ? 'Ingresos' + (catF ? ' (' + catF + ')' : '') : 'Inversión') + ' · ' + lbl + (!res ? ' · ' + (miembroFan() || 'Fan') : state.who === 'Total' ? ' · grupo' : ' · ' + state.who);
 $('iHero').textContent = eur.format(total); $('iHero').style.color = res ? 'var(--good)' : 'var(--s1)';
 const tile = (n, l, v, cls) => { $('iT' + n + 'L').textContent = l; $('iT' + n).textContent = v; $('iT' + n).className = 'v num ' + (cls || ''); };
-const hayS = !!DATA.sagunto && vistaFan();
-if (res) {
+const hayS = !!DATA.sagunto && vistaFan() && !catF;
+if (res && catF) {
+tile(1, 'Acumulado', eur0.format(sumAll));
+tile(2, 'Máximo', eur0.format(Math.max(0, ...vals)));
+tile(3, 'Movimientos', its.length);
+tile(4, 'Categoría', catF);
+tile(5, yr ? 'Media anual' : 'Media mensual', eur0.format(promedio(vals)));
+} else if (res) {
 const bal = total - gas[i] - sgn[i] - inv[i];
 tile(1, 'Gastos', eur0.format(gas[i]));
 tile(2, 'Sagunto', hayS ? eur0.format(sgn[i]) : '—');
@@ -1605,10 +1621,10 @@ $('iT5').parentElement.classList.toggle('hidden', !res);
 $('iCount').textContent = nIng.length ? nIng.length + ' mov.' : '';
 if (res) {
 const invV = vistaFan() ? inv : inv.map(() => 0), prom = promedio, mIng = prom(vals), mGas = prom(gas), mInv = prom(invV), sgV = hayS ? sgn : sgn.map(() => 0), mSg = prom(sgV);
-$('iTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes · ' + ing.anio}</span><span class="legend"><span><i class="sq" style="background:var(--good)"></i>ingresos · media ${eur0.format(mIng)}</span><span><i class="sq" style="background:var(--s2)"></i>gastos · media ${eur0.format(mGas)}</span>`
+$('iTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes · ' + ing.anio}</span><span class="legend"><span><i class="sq" style="background:var(--good)"></i>ingresos${catF ? ' · ' + esc(catF) : ''} · media ${eur0.format(mIng)}</span>${catF ? '' : `<span><i class="sq" style="background:var(--s2)"></i>gastos · media ${eur0.format(mGas)}</span>`}`
 + (hayS ? `<span><i class="sq" style="background:var(--s3)"></i>Sagunto · media ${eur0.format(mSg)}</span>` : '')
-+ (vistaFan() ? `<span><i class="sq" style="background:var(--s1)"></i>inversión · media ${eur0.format(mInv)}</span>` : '') + '<span style="color:var(--ink3)">- - medias</span></span>';
-$('iDetail').innerHTML = `<b>${esc(lbl)}</b>: ingresos ${eur0.format(vals[i])} · gastos ${eur0.format(gas[i])}` + (hayS ? ` · Sagunto ${eur0.format(sgn[i])}` : '') + (vistaFan() ? ` · inversión ${eur0.format(invV[i])}` : '');
++ (vistaFan() && !catF ? `<span><i class="sq" style="background:var(--s1)"></i>inversión · media ${eur0.format(mInv)}</span>` : '') + '<span style="color:var(--ink3)">- - medias</span></span>';
+$('iDetail').innerHTML = catF ? `<b>${esc(lbl)}</b>: ${esc(catF)} ${eur0.format(vals[i])}` : `<b>${esc(lbl)}</b>: ingresos ${eur0.format(vals[i])} · gastos ${eur0.format(gas[i])}` + (hayS ? ` · Sagunto ${eur0.format(sgn[i])}` : '') + (vistaFan() ? ` · inversión ${eur0.format(invV[i])}` : '');
 ing.ctx = { keys, yr, cy, hm, ing:vals, gas, sg:sgV, inv:invV, mIng, mGas, mSg, mInv, i, cap:mesAnio ? TOPE_RESUMEN : 0 };
 dibujarResumen($('iRows'), ing.ctx, i, ing.fresh);
 } else {
@@ -1919,6 +1935,7 @@ const r = e.target.closest('[data-fondo]'); if (r) { const k = norm(r.dataset.fo
 });
 $('iSub').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ing.sub = b.dataset.s; LSset('iSub', ing.sub); ing.fondoSel = null; pintarIng(); } });
 document.querySelectorAll('#iVista button').forEach(b => b.addEventListener('click', () => { ing.vista = b.dataset.vi; LSset('iVista', ing.vista); pintarProy(); }));
+$('iCatF').addEventListener('change', () => { ing.catF = $('iCatF').value; LSset('iCatF', ing.catF || null); ing.fresh = true; pintarIng(); });
 $('iVHist').addEventListener('click', () => { ing.vista = ing.vista === 'hist' ? 'mes' : 'hist'; LSset('iVista', ing.vista === 'dia' ? 'dia' : 'mes'); pintarProy(); });
 $('iHRango').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ing.hr = b.dataset.hr; LSset('iHr', ing.hr); pintarProy(); } });
 const irMes = m => { ing.diaMes = ajustarMes(m); pintarProy(); };
