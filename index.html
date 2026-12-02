@@ -1625,7 +1625,7 @@ $('iTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes · ' + ing.anio}</sp
 + (hayS ? `<span><i class="sq" style="background:var(--s3)"></i>Sagunto · media ${eur0.format(mSg)}</span>` : '')
 + (vistaFan() && !catF ? `<span><i class="sq" style="background:var(--s1)"></i>inversión · media ${eur0.format(mInv)}</span>` : '') + '<span style="color:var(--ink3)">- - medias</span></span>';
 $('iDetail').innerHTML = catF ? `<b>${esc(lbl)}</b>: ${esc(catF)} ${eur0.format(vals[i])}` : `<b>${esc(lbl)}</b>: ingresos ${eur0.format(vals[i])} · gastos ${eur0.format(gas[i])}` + (hayS ? ` · Sagunto ${eur0.format(sgn[i])}` : '') + (vistaFan() ? ` · inversión ${eur0.format(invV[i])}` : '');
-ing.ctx = { keys, yr, cy, hm, ing:vals, gas, sg:sgV, inv:invV, mIng, mGas, mSg, mInv, i, cap:mesAnio ? TOPE_RESUMEN : 0 };
+ing.ctx = { keys, yr, cy, hm, ing:vals, gas, sg:sgV, inv:invV, mIng, mGas, mSg, mInv, i, cap:mesAnio && !catF ? TOPE_RESUMEN : 0 };   // con una categoría filtrada, la escala se ajusta a sus valores
 dibujarResumen($('iRows'), ing.ctx, i, ing.fresh);
 } else {
 $('iTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes'}</span><span class="legend"><span><i style="border-top:2.5px solid var(--s1)"></i>inversión</span></span>`;
