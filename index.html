@@ -237,6 +237,13 @@ html, body { height:auto; min-height:100%; overflow:auto; overscroll-behavior:au
 @media (min-width:900px) { .hero .big, .sag .hero .big { font-size:44px; } }
 #gToast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; display:flex; gap:12px; align-items:center; max-width:92vw; padding:10px 14px; border-radius:12px; background:var(--ink); color:var(--surface); font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.28); }
 #gToast button { border:0; background:none; color:inherit; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; padding:0; }
+svg.animB rect:not([fill="transparent"]) { transform-box:fill-box; transform-origin:50% 100%; animation:gCrecer .75s cubic-bezier(.2,.75,.25,1) both; animation-delay:calc(var(--t0, 0ms) + var(--k, 0) * 22ms); }
+svg.animB text, svg.animL circle { animation:gAparecer .35s ease-out both; animation-delay:calc(var(--t0, 0ms) + .55s); }
+svg.animL path { animation:gRevelar 1.1s cubic-bezier(.3,.6,.3,1) both; animation-delay:var(--t0, 0ms); }
+@keyframes gCrecer { from { transform:scaleY(0); } }
+@keyframes gRevelar { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+@keyframes gAparecer { from { opacity:0; } }
+@media (prefers-reduced-motion: reduce) { svg.animB *, svg.animL * { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -681,6 +688,7 @@ g += `<polyline points="${L.vals.map((v, i) => `${(i * step + step / 2).toFixed(
 + L.vals.map((v, i) => `<circle cx="${(i * step + step / 2).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.2" fill="${L.color}" pointer-events="none"/>`).join('');
 });
 box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Importe por ${yr ? 'año' : 'mes'}">${g}</svg>`;
+animar(box, 'B', c.keys.join() + '|' + c.vals.join());
 box.scrollLeft = irAlFinal ? box.scrollWidth : prevScroll;
 }
 function dibujarHist(irAlFinal) {
@@ -1179,6 +1187,7 @@ g += `<path d="${linea} L${x(pts[pts.length - 1][0]).toFixed(1)} ${H - Bm} L${x(
 if (pts.length <= 40) g += pts.map(p => `<circle cx="${x(p[0]).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="3" fill="var(--s1)"/>`).join('');
 g += `<g id="hCross" class="hidden"><line id="hCl" y1="${T}" y2="${H - Bm}" stroke="var(--ink2)" stroke-dasharray="3 3"/><circle id="hCd" r="4.5" fill="var(--card)" stroke="var(--s1)" stroke-width="2"/></g>`;
 box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Valor liquidativo de ${esc(f.nombre)}" style="display:block;touch-action:pan-y">${g}</svg><div id="hTip" class="hidden" style="position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap;line-height:1.4"></div>`;
+animar(box, 'L', f.nombre + '|' + pts.map(p => p[0] + p[1]).join());
 const svg = box.querySelector('svg'), tip = $('hTip');
 const mover = ev => {
 const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
@@ -1255,6 +1264,7 @@ else g += linea(C, 'var(--ink3)', 1.8) + linea(V, 'var(--s1)', 2.6) + linea(B, '
 if (!dia) g += `<line x1="${x(iHoy).toFixed(1)}" x2="${x(iHoy).toFixed(1)}" y1="${T}" y2="${H - Bm}" stroke="var(--ink3)" stroke-dasharray="2 3"/><text x="${(x(iHoy) + 4).toFixed(1)}" y="${T + 10}" font-size="10.5" fill="var(--ink2)">hoy</text>`;
 g += `<g id="pCross" class="hidden"><line id="pCl" y1="${T}" y2="${H - Bm}" stroke="var(--ink2)" stroke-dasharray="3 3"/></g>`;
 box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución y proyección del valor, lo aportado y el beneficio" style="display:block;touch-action:pan-y">${g}</svg><div id="pTip" class="hidden" style="position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap;line-height:1.4"></div>`;
+animar(box, 'L', G[0] + '|' + G[n - 1] + '|' + V.join() + '|' + C.join());
 const svg = box.querySelector('svg'), tip = $('pTip');
 const mover = ev => {
 const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
@@ -1521,6 +1531,7 @@ g += `<rect data-i="${i}" data-l="i" x="${i * step}" y="0" width="${(mid - i * s
 const media = (v, color) => v > 0 ? `<line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--card)" stroke-width="4" opacity=".75" pointer-events="none"/><line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${color}" stroke-width="1.9" stroke-dasharray="6 4" pointer-events="none"/>` : '';
 g += media(mIng, 'var(--good)') + media(mInv, 'var(--s1)') + (mSg > 0 ? media(mInv + mSg, 'var(--s3)') : '') + media(mInv + mSg + mGas, 'var(--s2)');
 box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ingresos frente a gastos e inversión por ${yr ? 'año' : 'mes'}">${g}</svg>`;
+animar(box, 'B', [keys, ii, gas, sg, inv].map(a => a.join()).join('|'));
 box.scrollLeft = irAlFinal ? (cap ? Math.max(0, (selIdx + .5) * step - cw / 2) : box.scrollWidth) : prevScroll;   // con un año a la vista, centrado en el mes elegido
 }
 function pintarIng() {
@@ -1801,6 +1812,13 @@ $('cmp').innerHTML = `<span class="h">Referencia</span><span class="h r">Importe
 rows.map(r => `<span>${esc(r.l)}<span class="n">${r.n}</span></span><span class="r num">${r.empty ? '—' : eur0.format(r.v)}</span><span class="r num">${r.empty ? '<span class="n">—</span>' : chip(total, r.v)}</span>`).join('');
 }
 const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+function animar(box, tipo, firma) {   // relleno progresivo de la gráfica la primera vez que se ven unos datos
+const svg = box.querySelector('svg'), ahora = performance.now(); if (!svg) return;
+if (box._firma === firma) { if (ahora - box._t > 1400) return; svg.style.setProperty('--t0', -(ahora - box._t) + 'ms'); }   // redibujada a mitad de animación: sigue por donde iba
+else { box._firma = firma; box._t = ahora; }
+if (tipo === 'B') { const cols = {}; svg.querySelectorAll('rect:not([fill="transparent"])').forEach(r => { const x = Math.round(+r.getAttribute('x') || 0); if (!(x in cols)) cols[x] = Object.keys(cols).length; r.style.setProperty('--k', Math.min(cols[x], 30)); }); }
+svg.classList.add(tipo === 'B' ? 'animB' : 'animL');
+}
 function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
 function pintarGrafico() {
 if (!chartCtx) return;
@@ -1830,6 +1848,7 @@ g += `<path d="${path(A, corte)}" fill="none" stroke="var(--s1)" stroke-width="2
 g += `<circle cx="${x(corte)}" cy="${y(A[corte])}" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/>`;
 g += `<g id="cross" class="hidden"><line id="cl" y1="${T}" y2="${H - Bt}" stroke="var(--ink3)" stroke-dasharray="3 3"/><circle id="cd" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/></g>`;
 box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gasto acumulado de ${esc(monthLabel(m))} frente al mes anterior y a la media">${g}</svg><div id="tip" class="hidden"></div>`;
+animar(box, 'L', m + '|' + A.join() + '|' + state.who);
 const svg = box.querySelector('svg'), tip = $('tip');
 const move = ev => {
 const r = svg.getBoundingClientRect();
