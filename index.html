@@ -527,7 +527,7 @@ html, body { height:auto; min-height:100%; overflow:auto; overscroll-behavior:au
 <div class="delta" id="sDetail" style="margin:0 0 4px"></div>
 <div class="hscroll" id="sBars"></div>
 </section>
-<section class="card catsCard"><h2>Por categoría</h2><div class="scroll" id="sCats"></div></section>
+<section class="card catsCard"><h2><span id="sCatsT">Por categoría</span><span class="label" id="sCatsN"></span></h2><div class="scroll" id="sCats"></div></section>
 </div>
 </section>
 <div class="foot"><span id="updated"></span> <button id="reload">Recargar</button> <button id="logout">Salir</button></div>
@@ -1740,13 +1740,17 @@ $('sT1L').textContent = 'Meses'; $('sT1').textContent = sag.months.filter(x => x
 $('sT2L').textContent = 'Media mensual'; $('sT2').textContent = eur0.format(mediaMes);
 $('sT3').textContent = items.length;
 pintarSagChart();
-const by = {};
-items.forEach(t => { const c = t.cat || 'Sin categoría'; by[c] = (by[c] || 0) + impS(t); });
+const by = {}, movs = {}, desg = sag.view === 'boda';   // en la boda, cada categoría con sus movimientos debajo
+$('sCatsT').textContent = desg ? 'Movimientos por categoría' : 'Por categoría';
+$('sCatsN').textContent = desg && items.length ? items.length + ' mov.' : '';
+items.forEach(t => { const c = t.cat || 'Sin categoría'; by[c] = (by[c] || 0) + impS(t); if (impS(t) > 0) (movs[c] = movs[c] || []).push(t); });
 const arr = Object.entries(by).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 if (!arr.length) { $('sCats').innerHTML = '<div class="empty">Sin gastos en este periodo</div>'; return; }
 const mx = arr[0][1];
-$('sCats').innerHTML = arr.map(([n, v]) => `<div class="cat"><span>${esc(n)}</span><span class="a num">${eur.format(v)}<small>${Math.round(v / total * 100)}%</small></span>
-<div class="bar"><span style="width:${(v / mx * 100).toFixed(1)}%"></span></div></div>`).join('');
+const fec = d => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
+const filas = n => desg ? movs[n].sort((a, b) => b.d.localeCompare(a.d)).map(t => `<div class="row" style="padding:6px 0 6px 10px"><div><div class="d">${esc(t.desc || 'Sin descripción')}</div><div class="c"><b>${fec(t.d)}</b>${t.paid ? ' · pagó ' + esc(t.paid) : ''}</div></div><div class="m num">${eur.format(impS(t))}</div></div>`).join('') : '';
+$('sCats').innerHTML = arr.map(([n, v]) => `<div class="cat"${desg ? ' style="margin-top:12px"' : ''}><span>${esc(n)}</span><span class="a num">${eur.format(v)}<small>${Math.round(v / total * 100)}%</small></span>
+<div class="bar"><span style="width:${(v / mx * 100).toFixed(1)}%"></span></div></div>` + filas(n)).join('');
 }
 let chartCtx = null;
 function pintar() {
