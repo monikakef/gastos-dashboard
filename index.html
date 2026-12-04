@@ -237,9 +237,9 @@ html, body { height:auto; min-height:100%; overflow:auto; overscroll-behavior:au
 @media (min-width:900px) { .hero .big, .sag .hero .big { font-size:44px; } }
 #gToast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; display:flex; gap:12px; align-items:center; max-width:92vw; padding:10px 14px; border-radius:12px; background:var(--ink); color:var(--surface); font-size:13px; box-shadow:0 6px 20px rgba(0,0,0,.28); }
 #gToast button { border:0; background:none; color:inherit; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; padding:0; }
-svg.animB rect:not([fill="transparent"]) { transform-box:fill-box; transform-origin:50% 100%; animation:gCrecer .75s cubic-bezier(.2,.75,.25,1) both; animation-delay:calc(var(--t0, 0ms) + var(--k, 0) * 22ms); }
-svg.animB text, svg.animL circle { animation:gAparecer .35s ease-out both; animation-delay:calc(var(--t0, 0ms) + .55s); }
-svg.animL path { animation:gRevelar 1.1s cubic-bezier(.3,.6,.3,1) both; animation-delay:var(--t0, 0ms); }
+svg.animB rect:not([fill="transparent"]) { transform-box:fill-box; transform-origin:50% 100%; animation:gCrecer 1.5s cubic-bezier(.2,.75,.25,1) both; animation-delay:calc(var(--t0, 0ms) + var(--k, 0) * 45ms); }
+svg.animB text, svg.animL circle { animation:gAparecer .6s ease-out both; animation-delay:calc(var(--t0, 0ms) + 1.2s); }
+svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animation-delay:var(--t0, 0ms); }
 @keyframes gCrecer { from { transform:scaleY(0); } }
 @keyframes gRevelar { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
 @keyframes gAparecer { from { opacity:0; } }
@@ -1751,7 +1751,7 @@ $('sT1L').textContent = 'Meses'; $('sT1').textContent = sag.months.filter(x => x
 $('sT2L').textContent = 'Media mensual'; $('sT2').textContent = eur0.format(mediaMes);
 $('sT3').textContent = items.length;
 pintarSagChart();
-const by = {}, movs = {}, desg = sag.view === 'boda';   // en la boda, cada categoría con sus movimientos debajo
+const by = {}, movs = {}, desg = true;   // en Boda y Sagunto, cada categoría con sus movimientos debajo
 $('sCatsT').textContent = desg ? 'Movimientos por categoría' : 'Por categoría';
 $('sCatsN').textContent = desg && items.length ? items.length + ' mov.' : '';
 items.forEach(t => { const c = t.cat || 'Sin categoría'; by[c] = (by[c] || 0) + impS(t); if (impS(t) > 0) (movs[c] = movs[c] || []).push(t); });
@@ -1814,7 +1814,7 @@ rows.map(r => `<span>${esc(r.l)}<span class="n">${r.n}</span></span><span class=
 const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
 function animar(box, tipo, firma) {   // relleno progresivo de la gráfica la primera vez que se ven unos datos
 const svg = box.querySelector('svg'), ahora = performance.now(); if (!svg) return;
-if (box._firma === firma) { if (ahora - box._t > 1400) return; svg.style.setProperty('--t0', -(ahora - box._t) + 'ms'); }   // redibujada a mitad de animación: sigue por donde iba
+if (box._firma === firma) { if (ahora - box._t > 2800) return; svg.style.setProperty('--t0', -(ahora - box._t) + 'ms'); }   // redibujada a mitad de animación: sigue por donde iba
 else { box._firma = firma; box._t = ahora; }
 if (tipo === 'B') { const cols = {}; svg.querySelectorAll('rect:not([fill="transparent"])').forEach(r => { const x = Math.round(+r.getAttribute('x') || 0); if (!(x in cols)) cols[x] = Object.keys(cols).length; r.style.setProperty('--k', Math.min(cols[x], 30)); }); }
 svg.classList.add(tipo === 'B' ? 'animB' : 'animL');
