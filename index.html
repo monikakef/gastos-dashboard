@@ -70,7 +70,7 @@ h2 { font-size:13px; margin:0 0 6px; font-weight:600; color:var(--ink2); display
 .tile { border-top:1px solid var(--line); padding-top:6px; } .tile .v { font-size:15px; font-weight:600; }
 .legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11.5px; color:var(--ink2); }
 .legend i { display:inline-block; width:16px; height:0; border-top:2.5px solid var(--s1); vertical-align:middle; margin-right:5px; }
-.legend i.p { border-top:2px dashed var(--prev); } .legend i.a { border-top:2px dotted var(--s2); }
+.legend i.p { border-top:2px dashed var(--prev); } .legend i.a { border-top:2px dotted var(--s2); } .legend i.y { border-top:2px solid var(--s3); opacity:.85; }
 #chart { position:relative; flex:1; min-height:0; touch-action:pan-y; margin-top:2px; }
 #chart svg { position:absolute; inset:0; width:100%; height:100%; }
 #tip { position:absolute; top:0; pointer-events:none; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:5px 9px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.18); white-space:nowrap; line-height:1.4; }
@@ -1826,15 +1826,17 @@ const { m, prevM, dias, corte } = chartCtx;
 const box = $('chart'), W = Math.max(box.clientWidth, 200), H = Math.max(box.clientHeight, 80);
 const A = cumArr(m, dias).slice(0, corte + 1);
 const B = cumArr(prevM, daysIn(prevM));
+const lyM = shiftMonth(m, -12), hayLY = delMes(lyM).length > 0, LY = hayLY ? cumArr(lyM, daysIn(lyM)) : [];   // mismo mes del año anterior
 const ms6 = prevMonths(m, 6);
 const C = new Array(dias + 1).fill(0);
 const cumCache = {};
 ms6.forEach(mm => cumCache[mm] = cumArr(mm, daysIn(mm)));
 for (let d = 1; d <= dias; d++) C[d] = mean(ms6.map(mm => cumCache[mm][Math.min(d, daysIn(mm))]));
 $('legend').innerHTML = `<span><i></i>${esc(mName(m))}</span><span><i class="p"></i>${esc(mName(prevM))}</span>` +
-(ms6.length ? `<span><i class="a"></i>media ${ms6.length < 6 ? ms6.length : 6} meses</span>` : '');
+(ms6.length ? `<span><i class="a"></i>media ${ms6.length < 6 ? ms6.length : 6} meses</span>` : '') +
+(hayLY ? `<span><i class="y"></i>${esc(monthLabel(lyM))}</span>` : '');
 const L = 40, R = 8, T = 6, Bt = 18;
-const max = Math.max(1, ...A, ...B.slice(0, dias + 1), ...C) * 1.06;
+const max = Math.max(1, ...A, ...B.slice(0, dias + 1), ...C, ...LY.slice(0, dias + 1)) * 1.06;
 const x = d => L + (d - 1) / Math.max(dias - 1, 1) * (W - L - R);
 const y = v => T + (1 - v / max) * (H - T - Bt);
 const step = niceStep(max / Math.max(2, Math.floor((H - T - Bt) / 38)));
@@ -1843,12 +1845,13 @@ for (let v = 0; v <= max; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y
 [1, 8, 15, 22, dias].forEach(d => g += `<text x="${x(d)}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="var(--ink3)">${d}</text>`);
 const path = (arr, hasta) => arr.slice(1, hasta + 1).map((v, i) => (i ? 'L' : 'M') + x(i + 1).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
 g += `<path d="${path(B, Math.min(daysIn(prevM), dias))}" fill="none" stroke="var(--prev)" stroke-width="1.8" stroke-dasharray="5 4" stroke-linecap="round"/>`;
+if (hayLY) g += `<path d="${path(LY, Math.min(daysIn(lyM), dias))}" fill="none" stroke="var(--s3)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
 if (ms6.length) g += `<path d="${path(C, dias)}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-dasharray="1.5 4" stroke-linecap="round"/>`;
 g += `<path d="${path(A, corte)}" fill="none" stroke="var(--s1)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
 g += `<circle cx="${x(corte)}" cy="${y(A[corte])}" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/>`;
 g += `<g id="cross" class="hidden"><line id="cl" y1="${T}" y2="${H - Bt}" stroke="var(--ink3)" stroke-dasharray="3 3"/><circle id="cd" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/></g>`;
 box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gasto acumulado de ${esc(monthLabel(m))} frente al mes anterior y a la media">${g}</svg><div id="tip" class="hidden"></div>`;
-animar(box, 'L', m + '|' + A.join() + '|' + state.who);
+animar(box, 'L', m + '|' + A.join() + '|' + state.who + '|' + LY.join());
 const svg = box.querySelector('svg'), tip = $('tip');
 const move = ev => {
 const r = svg.getBoundingClientRect();
@@ -1860,7 +1863,8 @@ $('cross').classList.remove('hidden');
 $('cd').setAttribute('cx', x(d)); $('cd').setAttribute('cy', y(A[d]));
 tip.innerHTML = `<b>Día ${d}</b>: ${eur.format(A[d])}` +
 (d <= daysIn(prevM) ? `<br><span style="color:var(--ink2)">${esc(mName(prevM))}: ${eur.format(B[d])}</span>` : '') +
-(ms6.length ? `<br><span style="color:var(--ink2)">media: ${eur.format(C[d])}</span>` : '');
+(ms6.length ? `<br><span style="color:var(--ink2)">media: ${eur.format(C[d])}</span>` : '') +
+(hayLY && d <= daysIn(lyM) ? `<br><span style="color:var(--ink2)">${esc(monthLabel(lyM))}: ${eur.format(LY[d])}</span>` : '');
 tip.classList.remove('hidden');
 const tx = x(d) / W * r.width;
 tip.style.left = Math.min(Math.max(tx - 50, 0), r.width - 130) + 'px';
