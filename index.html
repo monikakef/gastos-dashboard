@@ -175,12 +175,12 @@ h2 .lnk { background:none; border:0; color:var(--s1); font-size:12px; padding:0 
 @media (min-width:900px) {
 .views, .sag { width:100%; max-width:720px; margin-left:auto; margin-right:auto; }
 #app { padding:14px; gap:10px; } .grid { gap:10px; }
-.grid { grid-template-columns:minmax(300px,.9fr) minmax(0,2.2fr); grid-template-rows:minmax(0,1.9fr) minmax(0,1fr) auto;
-grid-template-areas:"list chart" "list cats" "hero cats"; }   /* movimientos y, debajo, el cuadro azul a la izquierda; a la derecha, la gráfica grande y las categorías */
+.grid { grid-template-columns:minmax(300px,.9fr) minmax(0,2.2fr); grid-template-rows:minmax(0,1fr) auto;
+grid-template-areas:"list chart" "hero cats"; }   /* movimientos y, debajo, el cuadro azul a la izquierda; a la derecha, la gráfica grande y las categorías */
 .lower { display:contents; }
 .tabs { display:none; }
 .pane { display:flex; border:1px solid var(--line); background:var(--card); padding:10px 12px; }
-.pane.cats { grid-area:cats; } .pane.list { grid-area:list; }
+.pane.cats { grid-area:cats; contain:size; } .pane.list { grid-area:list; }   /* contain:size: «Por categoría» toma la altura del cuadro azul y hace scroll */
 .pane h2 { display:flex; }
 .hero .big { font-size:40px; }
 }
