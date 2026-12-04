@@ -56,8 +56,8 @@ padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bot
 .seg button { border:0; background:none; color:var(--ink2); padding:6px 10px; border-radius:8px; font-size:13px; }
 .seg button[aria-pressed=true] { background:var(--s1); color:#fff; font-weight:600; }
 .grid { flex:1; min-height:0; display:grid; gap:8px; grid-template-columns:minmax(0,1fr);
-grid-template-rows:auto minmax(90px,1fr) auto minmax(110px,1.1fr);
-grid-template-areas:"hero" "chart" "comp" "lower"; }
+grid-template-rows:auto minmax(90px,1fr) minmax(110px,1.1fr);
+grid-template-areas:"hero" "chart" "lower"; }
 .card, .pane { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; min-height:0; min-width:0; overflow:hidden; display:flex; flex-direction:column; }
 .hero{grid-area:hero} .chart{grid-area:chart} .comp{grid-area:comp} .lower{grid-area:lower; padding:8px 12px 10px}
 .scroll { flex:1; min-height:0; padding-top:3px; padding-right:12px; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
@@ -175,8 +175,8 @@ h2 .lnk { background:none; border:0; color:var(--s1); font-size:12px; padding:0 
 @media (min-width:900px) {
 .views, .sag { width:100%; max-width:720px; margin-left:auto; margin-right:auto; }
 #app { padding:14px; gap:10px; } .grid { gap:10px; }
-.grid { grid-template-columns:minmax(300px,.9fr) minmax(0,1.1fr) minmax(0,1.1fr); grid-template-rows:minmax(0,1fr) auto minmax(0,1.25fr);
-grid-template-areas:"list chart chart" "list hero comp" "list cats cats"; }   /* movimientos a la izquierda; a la derecha, la gráfica y debajo el resto */
+.grid { grid-template-columns:minmax(300px,.9fr) minmax(0,2.2fr); grid-template-rows:minmax(0,1.9fr) minmax(0,1fr) auto;
+grid-template-areas:"list chart" "list cats" "hero cats"; }   /* movimientos y, debajo, el cuadro azul a la izquierda; a la derecha, la gráfica grande y las categorías */
 .lower { display:contents; }
 .tabs { display:none; }
 .pane { display:flex; border:1px solid var(--line); background:var(--card); padding:10px 12px; }
@@ -293,7 +293,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <div class="legend" id="legend"></div>
 <div id="chart"></div>
 </section>
-<section class="card comp">
+<section class="card comp hidden">
 <h2><span>Comparativa</span><span class="label" id="compCut"></span></h2>
 <div class="cmp" id="cmp"></div>
 </section>
