@@ -559,11 +559,23 @@ base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
 const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(j.iv) }, key, unb64(j.ct));
 return JSON.parse(new TextDecoder().decode(pt));
 }
+// cambios hechos desde la web que data.json aún no recoge (se regenera cada pocas horas): se reaplican al recargar
+function pendLeer() { try { const v = JSON.parse(LS('gPend') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function pendGuardar(id, c) { const p = pendLeer().filter(x => String(x.id) !== String(id)); p.push({ id, ts:Date.now(), ...c }); LSset('gPend', JSON.stringify(p)); }
+function pendAplicar() {
+const gen = Date.parse(DATA.generated) || 0, p = pendLeer().filter(x => x.ts + 10 * 60e3 > gen);   // margen: la descarga es algo anterior a «generated»
+LSset('gPend', p.length ? JSON.stringify(p) : null);
+p.forEach(x => {
+const t = DATA.transactions.find(y => String(y.id || y._tri) === String(x.id)); if (!t) return;
+if (x.borrar) DATA.transactions = DATA.transactions.filter(y => y !== t); else Object.assign(t, x.c);
+});
+}
 async function entrar(pw, remember) {
 $('err').textContent = '';
 try { DATA = await descifrar(pw); }
 catch (e) { $('err').textContent = e.message.startsWith('No se') ? e.message : 'Contraseña incorrecta'; LSset('pw', null); return false; }
 if (remember) LSset('pw', pw);
+pendAplicar();
 iniciar();
 return true;
 }
@@ -857,7 +869,7 @@ const ed = GEDIT, codigo = ing.code || $('gCod').value.trim();
 if (!codigo) { $('gErr').textContent = 'Introduce el código de acceso.'; return; }
 $('gDel').disabled = true; $('gErr').textContent = '';
 try {
-await llamarGasto({ accion:'borrar', codigo, id:idGasto(ed) });
+await llamarGasto({ accion:'borrar', codigo, id:idGasto(ed) }); pendGuardar(idGasto(ed), { borrar:true });
 if (!ing.code) { ing.code = codigo; LSset('ingCode', codigo); }
 DATA.transactions = DATA.transactions.filter(t => t !== ed); refrescarTrasGasto(ym(ed.d));
 $('gDlg').close(); avisoGasto('Gasto eliminado de Tricount.', null);
@@ -886,7 +898,12 @@ try {
 const ed = GEDIT;
 const j = await llamarGasto({ accion:ed ? 'editar' : 'crear', id:ed ? idGasto(ed) : undefined, codigo, desc, importe:imp / 100, fecha, categoria:cat.key, categoria_custom:cat.custom, paga, reparto });
 if (!ing.code) { ing.code = codigo; LSset('ingCode', codigo); }
-if (ed) { Object.assign(ed, { d:fecha, desc, paid:paga, total:imp / 100, cat:cat.label, shares }); refrescarTrasGasto(ym(fecha)); $('gDlg').close(); avisoGasto('Gasto actualizado en Tricount.', null); return; }
+if (ed) {
+const g = j.guardada, real = g ? (g.category_custom || (CAT_TRI.find(c => c[0] === g.category) || [])[1] || cat.label) : cat.label;   // la que ha quedado en Tricount
+const c = { d:fecha, desc, paid:paga, total:imp / 100, cat:real, shares };
+Object.assign(ed, c); pendGuardar(idGasto(ed), { c }); refrescarTrasGasto(ym(fecha)); $('gDlg').close();
+avisoGasto(real === cat.label ? 'Gasto actualizado en Tricount.' : 'Gasto actualizado, pero Tricount lo ha dejado en «' + real + '».', null); return;
+}
 const tx = { d:fecha, desc, paid:paga, total:imp / 100, cur:'EUR', cat:cat.label, type:'NORMAL', shares, _tri:j.id };
 DATA.transactions.unshift(tx); refrescarTrasGasto(ym(fecha));
 $('gDlg').close();
