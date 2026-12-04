@@ -1499,7 +1499,7 @@ if (ok || ing.estado !== 'ok') $('vDlg').close(); else $('vErr').textContent = i
 }
 // Gráfica del Resumen: por periodo, una barra de ingresos y otra apilada con la inversión abajo (lo más estable), Sagunto en medio y los gastos arriba; las medias, como líneas.
 function dibujarResumen(box, c, selIdx, irAlFinal) {
-const { keys, yr, cy, hm, ing:ii, gas, sg, inv, mIng, mGas, mSg, mInv } = c, n = keys.length, prevScroll = box.scrollLeft;
+const { keys, yr, cy, hm, ing:ii, gas, sg, inv, mIng, mGas, mSg, mInv } = c, ladoG = c.lado === 'g', n = keys.length, prevScroll = box.scrollLeft;
 const cw = Math.max(box.clientWidth, 200), H = Math.max(box.clientHeight, 120);
 const step = Math.min(Math.max(yr ? 84 : 64, cw / n), 120), W = Math.max(cw, n * step), T = 18, B = 22, bw = step * 0.34, gap = step * 0.05;
 const cap = c.cap || 0, mx = cap || Math.max(...ii, ...gas.map((v, k) => v + inv[k] + sg[k]), mIng, mGas + mInv + mSg, 1) * 1.04;   // con tope, la escala es fija y lo que lo supera se recorta (▲)
@@ -1509,11 +1509,13 @@ let g = [0, .5, 1].map(f => `<line x1="0" x2="${W}" y1="${y(mx * f).toFixed(1)}"
 const rect = (x, v0, v1, color, op, sel) => v1 > v0 ? `<rect x="${x.toFixed(1)}" y="${y(v1).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(v0) - y(v1)).toFixed(1)}" fill="${color}" opacity="${op}" ${sel ? 'stroke="var(--ink)" stroke-width="1.2"' : ''}/>` : '';
 keys.forEach((k, i) => {
 const cur = yr ? k === cy : k === hm, op = cur ? .55 : 1, sel = i === selIdx, x0 = i * step + (step - (2 * bw + gap)) / 2, x1 = x0 + bw + gap, ap = inv[i] + gas[i] + sg[i];
-g += rect(x0, 0, ii[i], 'var(--good)', op, sel) + rect(x1, 0, inv[i], 'var(--s1)', op, sel) + rect(x1, inv[i], inv[i] + sg[i], 'var(--s3)', op, sel) + rect(x1, inv[i] + sg[i], ap, 'var(--s2)', op, sel);
+const sI = sel && !ladoG, sG = sel && ladoG;
+g += rect(x0, 0, ii[i], 'var(--good)', op, sI) + rect(x1, 0, inv[i], 'var(--s1)', op, sG) + rect(x1, inv[i], inv[i] + sg[i], 'var(--s3)', op, sG) + rect(x1, inv[i] + sg[i], ap, 'var(--s2)', op, sG);
 if (ii[i] > 0) g += `<text x="${(x0 + bw / 2).toFixed(1)}" y="${(y(ii[i]) - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--ink2)">${fk(ii[i]) + (ii[i] > mx ? '▲' : '')}</text>`;
 if (ap > 0) g += `<text x="${(x1 + bw / 2).toFixed(1)}" y="${(y(ap) - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--ink2)">${fk(ap) + (ap > mx ? '▲' : '')}</text>`;
 g += `<text x="${(i * step + step / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="${sel ? 'var(--ink)' : 'var(--ink3)'}" ${sel ? 'font-weight="600"' : ''}>${esc(yr ? k : shortMonth(k))}</text>`;
-g += `<rect data-i="${i}" x="${i * step}" y="0" width="${step}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
+const mid = x1 - gap / 2;   // a la izquierda, ingresos; a la derecha, el desglose de gastos
+g += `<rect data-i="${i}" data-l="i" x="${i * step}" y="0" width="${(mid - i * step).toFixed(1)}" height="${H}" fill="transparent" style="cursor:pointer"/><rect data-i="${i}" data-l="g" x="${mid.toFixed(1)}" y="0" width="${((i + 1) * step - mid).toFixed(1)}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
 });
 // medias: ingresos, inversión (abajo), Sagunto (encima de la inversión) y gastos (arriba), a la altura que les corresponde en la barra apilada
 const media = (v, color) => v > 0 ? `<line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--card)" stroke-width="4" opacity=".75" pointer-events="none"/><line x1="0" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${color}" stroke-width="1.9" stroke-dasharray="6 4" pointer-events="none"/>` : '';
@@ -1618,6 +1620,7 @@ tile(3, 'Máximo', eur0.format(Math.max(0, ...vals)));
 tile(4, 'Movimientos', its.length);
 }
 $('iT5').parentElement.classList.toggle('hidden', !res);
+const verDesg = res && !catF && ing.lado === 'g';   // se pinchó la columna de gastos: la lista muestra su desglose
 $('iCount').textContent = nIng.length ? nIng.length + ' mov.' : '';
 if (res) {
 const invV = vistaFan() ? inv : inv.map(() => 0), prom = promedio, mIng = prom(vals), mGas = prom(gas), mInv = prom(invV), sgV = hayS ? sgn : sgn.map(() => 0), mSg = prom(sgV);
@@ -1625,7 +1628,7 @@ $('iTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes · ' + ing.anio}</sp
 + (hayS ? `<span><i class="sq" style="background:var(--s3)"></i>Sagunto · media ${eur0.format(mSg)}</span>` : '')
 + (vistaFan() && !catF ? `<span><i class="sq" style="background:var(--s1)"></i>inversión · media ${eur0.format(mInv)}</span>` : '') + '<span style="color:var(--ink3)">- - medias</span></span>';
 $('iDetail').innerHTML = catF ? `<b>${esc(lbl)}</b>: ${esc(catF)} ${eur0.format(vals[i])}` : `<b>${esc(lbl)}</b>: ingresos ${eur0.format(vals[i])} · gastos ${eur0.format(gas[i])}` + (hayS ? ` · Sagunto ${eur0.format(sgn[i])}` : '') + (vistaFan() ? ` · inversión ${eur0.format(invV[i])}` : '');
-ing.ctx = { keys, yr, cy, hm, ing:vals, gas, sg:sgV, inv:invV, mIng, mGas, mSg, mInv, i, cap:mesAnio && !catF ? TOPE_RESUMEN : 0 };   // con una categoría filtrada, la escala se ajusta a sus valores
+ing.ctx = { keys, yr, cy, hm, ing:vals, gas, sg:sgV, inv:invV, mIng, mGas, mSg, mInv, i, cap:mesAnio && !catF ? TOPE_RESUMEN : 0, lado:verDesg ? 'g' : 'i' };   // con una categoría filtrada, la escala se ajusta a sus valores
 dibujarResumen($('iRows'), ing.ctx, i, ing.fresh);
 } else {
 $('iTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes'}</span><span class="legend"><span><i style="border-top:2.5px solid var(--s1)"></i>inversión</span></span>`;
@@ -1634,6 +1637,20 @@ ing.ctx = { keys, vals, yr, cy, hm, color:'var(--s1)', lines:[], i };
 dibujarBarras($('iRows'), ing.ctx, i, ing.fresh);
 }
 ing.fresh = false;
+$('iListT').textContent = verDesg ? 'Gastos del periodo' : X.lista;
+if (verDesg) {
+const fec = d => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
+const fila = (desc, d, extra, v) => `<div class="row"><div><div class="d">${esc(desc)}</div><div class="c"><b>${fec(d)}</b>${extra ? ' · ' + esc(extra) : ''}</div></div><div class="m num">${eur.format(v)}</div></div>`;
+const grupo = (nom, color, tot, filas) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 4px;padding-bottom:5px;border-bottom:1px solid var(--line);font-weight:600"><span><i class="sq" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${color}"></i>${nom}</span><span class="num">${eur.format(tot)}</span></div>` + (filas.join('') || '<div class="empty" style="padding:6px 0">Nada en este periodo</div>');
+const enK = t => kf(t.d) === keys[i], ord = (a, b) => b.d.localeCompare(a.d);
+const gL = GASTOS.filter(t => enK(t) && importe(t) > 0).sort(ord), sL = hayS ? gastosSagunto().filter(enK).sort(ord) : [], vL = invs.filter(enK).sort(ord);
+$('iCount').textContent = (gL.length + sL.length + vL.length) + ' mov.';
+$('iList').innerHTML = grupo('Gastos', 'var(--s2)', gas[i], gL.map(t => fila(t.desc || 'Sin descripción', t.d, [t.cat, t.paid].filter(Boolean).join(' · '), importe(t))))
++ (hayS ? grupo('Sagunto', 'var(--s3)', sgn[i], sL.map(t => fila(t.desc || 'Sin descripción', t.d, t.cat, t.total))) : '')
++ (vistaFan() ? grupo('Inversión', 'var(--s1)', inv[i], vL.map(t => fila(t.desc || t.cat || 'Inversión', t.d, t.cat, t.amount))) : '')
++ '<div style="margin-top:10px;font-size:12px;color:var(--ink3)">Pincha la barra de ingresos para volver a verlos.</div>';
+return;
+}
 $('iList').innerHTML = [...nIng].sort((a, b) => b.d.localeCompare(a.d)).map(t => `<div class="row" data-id="${esc(t.id)}"${(t.rec && t.fondoId) || t.inicial ? ' data-fid="1"' : ''}${t.extra ? ' data-xid="1"' : ''}><div><div class="d">${esc(t.desc || t.cat || (res ? 'Ingreso' : 'Inversión'))}</div><div class="c"><b>${new Date(t.d + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' })}</b> · ${esc(t.cat || 'Sin categoría')} · ${esc(t.p)}${t.rec ? ' · ↻ ' + NOMBRE_PER[t.per] : t.extra ? ' · extraordinaria' : t.inicial ? ' · aportación inicial' : ''}</div></div><div class="m num ${res ? 'pos' : ''}">${eur.format(t.amount)}</div></div>`).join('') || `<div class="empty">Sin ${res ? 'ingresos' : 'inversiones'} en este periodo</div>`;
 }
 function abrirIng(id) {
@@ -1922,7 +1939,7 @@ $('iChange').onclick = cambiarCodigo;
 $('iRows').addEventListener('submit', e => { if (e.target.id === 'iCodeForm') enviarCodigo(e); });
 $('iRows').addEventListener('click', e => {
 if (e.target.id === 'iRetry') { ingCargar(true); return; }
-const r = e.target.closest('[data-i]'); if (r && ing.ctx) { ing.selKey = ing.ctx.keys[+r.dataset.i]; pintarIng(); }
+const r = e.target.closest('[data-i]'); if (r && ing.ctx) { ing.selKey = ing.ctx.keys[+r.dataset.i]; ing.lado = r.dataset.l === 'g' ? 'g' : 'i'; pintarIng(); }
 });
 $('iList').addEventListener('click', e => { const r = e.target.closest('[data-id]'); if (r) { if (r.dataset.xid) abrirExtra(null, r.dataset.id); else if (r.dataset.fid) abrirFondo(r.dataset.id); else abrirIng(r.dataset.id); } });
 $('iForm').addEventListener('submit', guardarIng);
