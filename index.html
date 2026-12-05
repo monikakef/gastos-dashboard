@@ -782,7 +782,7 @@ function categoriasTri() {   // las de Tricount + las personalizadas que ya se u
 const cnt = {}; GASTOS.forEach(t => { if (t.cat) cnt[t.cat] = (cnt[t.cat] || 0) + 1; });
 const m = new Map(CAT_TRI.map(([k, n]) => [n, { label:n, key:k, custom:'' }]));
 Object.keys(cnt).forEach(l => { if (!m.has(l) && !/^Sin categoría/.test(l)) m.set(l, { label:l, key:'OTHER', custom:l }); });
-return [...m.values()].sort((a, b) => (cnt[b.label] || 0) - (cnt[a.label] || 0));
+return [...[...m.values()].sort((a, b) => (cnt[b.label] || 0) - (cnt[a.label] || 0)), { label:'Sin categoría ❓', key:'UNCATEGORIZED', custom:'' }];
 }
 const fmtE = v => v.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 });
 function gRepintar() {   // importes por persona: automáticos a partes iguales, o escritos a mano
@@ -827,7 +827,8 @@ $('gRep').innerHTML = ms.map(m => `<div class="gRow" data-n="${esc(m)}" style="d
 if (GEDIT) {   // rellena el formulario con el gasto existente
 $('gPaga').value = ms.includes(GEDIT.paid) ? GEDIT.paid : $('gPaga').value;
 $('gDesc').value = GEDIT.desc || ''; $('gImp').value = GEDIT.total.toFixed(2); $('gFecha').value = GEDIT.d;
-let ci = CATS_G.findIndex(c => c.label === GEDIT.cat); if (ci < 0) ci = CATS_G.findIndex(c => c.key === 'OTHER' && !c.custom);
+let ci = !GEDIT.cat || /^Sin categoría/.test(GEDIT.cat) ? CATS_G.findIndex(c => c.key === 'UNCATEGORIZED') : CATS_G.findIndex(c => c.label === GEDIT.cat);
+if (ci < 0) ci = CATS_G.findIndex(c => c.key === 'OTHER' && !c.custom);
 $('gCat').value = String(Math.max(ci, 0));
 const nombres = Object.keys(GEDIT.shares).filter(n => GEDIT.shares[n] > 0), eq = repartoCents(Math.round(GEDIT.total * 100), nombres);
 $('gModo').value = nombres.length && nombres.every(n => Math.round(eq[n] * 100) === Math.round(GEDIT.shares[n] * 100)) ? 'igual' : 'importes';
