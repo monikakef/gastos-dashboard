@@ -146,12 +146,6 @@ h2 { font-size:13px; margin:0 0 6px; font-weight:600; color:var(--ink2); display
 .vbar .seg button { padding:3px 10px; font-size:12px; }
 .dsel { display:flex; gap:6px; align-items:center; } .dsel .btn2 { padding:3px 12px; font-size:15px; } .dsel .sort { font-size:13px; }
 .m.pos, .pos { color:var(--good); } .neg { color:var(--bad); }
-#iProy.anual { overflow:auto; }
-#iProy.anual #iProyBox { min-height:170px !important; }
-#iMeses { flex:none; margin-top:6px; padding-top:6px; border-top:1px solid var(--line); font-size:12px; color:var(--ink2); }
-#iMeses .g { display:grid; grid-template-columns:repeat(auto-fill,minmax(66px,1fr)); gap:4px; margin-top:5px; text-align:center; font-size:11px; }
-#iMeses .g > div { border:1px solid var(--line); border-radius:8px; padding:3px 2px; min-height:47px; }
-#iMeses .g b { display:block; font-size:12px; }
 dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:16px; width:min(92vw,380px); }
 dialog { max-height:92vh; overflow:auto; }
 .vSec { font-size:12px; font-weight:600; color:var(--ink2); text-transform:uppercase; letter-spacing:.04em; margin:12px 0 6px; border-top:1px solid var(--line); padding-top:10px; }
@@ -218,8 +212,6 @@ html, body { height:auto; min-height:100%; overflow:auto; overscroll-behavior:au
 .hside { flex:none; height:480px; min-height:0; }
 #iFondos { max-height:none !important; }
 #iProy { flex:none !important; height:520px; min-height:0 !important; }
-#iProy.anual { height:auto; }
-#iProy.anual #iProyBox { flex:none !important; height:300px; }
 .fRow { flex:none; }
 }
 /* Tema «libro de cuentas»: niebla verdosa, tinta verde-negra y azul ultramar. Las cifras grandes van en Bricolage Grotesque; el resto, tipografía del sistema. La tarjeta principal de cada vista es la única pieza invertida. */
@@ -357,7 +349,6 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <div class="delta" id="iProyRes" style="margin:0 0 4px"></div>
 <div class="legend" id="iLeg" style="margin-bottom:4px"><span><i style="border-top:2.5px solid var(--s1)"></i>valor</span><span><i style="border-top:2px solid var(--ink3)"></i>aportado</span><span><i style="border-top:2.5px solid var(--good)"></i>beneficio (interés compuesto)</span><span style="color:var(--ink3)">- - proyección</span></div>
 <div id="iProyBox" style="flex:1;min-height:0;position:relative"></div>
-<div id="iMeses" class="hidden"></div>
 </section>
 </div>
 <section class="card hidden" id="iEst" style="flex:1;min-height:0;overflow:auto">
@@ -1239,17 +1230,17 @@ $('iHRango').classList.toggle('hidden', !hist);
 document.querySelectorAll('#iVista button').forEach(b => b.setAttribute('aria-pressed', b.dataset.vi === ing.vista));
 $('iVHist').setAttribute('aria-pressed', hist);
 $('iDia').classList.toggle('hidden', !dia); $('iHor').classList.toggle('hidden', dia || hist); $('iLeg').classList.toggle('hidden', hist);
-const lg = $('iLeg').children; lg[2].style.display = lg[3].style.display = dia ? 'none' : '';
-$('iProyT').textContent = hist ? 'Histórico' : dia ? 'Valor día a día' : 'Evolución y proyección';
+const lg = $('iLeg').children; const anual = !hist && !dia && ing.horizonte === '1';
+lg[2].style.display = lg[3].style.display = dia || anual ? 'none' : '';
+$('iProyT').textContent = hist ? 'Histórico' : dia ? 'Valor día a día' : anual ? 'Evolución del año' : 'Evolución y proyección';
 if (dia) poblarDia();
-$('iMeses').classList.add('hidden'); $('iProy').classList.remove('anual');
 if (!sel.length) { box.innerHTML = `<div class="empty">${ing.sub === 'planes' ? 'Añade un plan de pensiones' : 'Añade un fondo'} para ver la evolución y la proyección.</div>`; $('iProyRes').innerHTML = ''; return; }
 if (hist) { pintarHistFondo(sel[0], box); return; }
 if (dia) { pintarDia(sel, box); return; }
+if (anual) { pintarAnio(sel, box); return; }
 const S = serieFondos(sel, +ing.horizonte), n = S.V.length - 1, h = S.iHoy, tot = sel.reduce((s, f) => s + f.hoy, 0);
 const rPond = tot > 0 ? sel.reduce((s, f) => s + f.r * f.hoy, 0) / tot : 0;
-$('iProyRes').innerHTML = `Hoy <b>${eur.format(S.V[h])}</b> (beneficio <span class="${S.B[h] >= 0 ? 'pos' : 'neg'}">${eur.format(S.B[h])}</span>) · en ${ing.horizonte} ${ing.horizonte === '1' ? 'año' : 'años'} ≈ <b>${eur0.format(S.V[n])}</b>: aportado ${eur0.format(S.C[n])}, beneficio <span class="pos">${eur0.format(S.B[n])}</span> · con ${(rPond * 100).toLocaleString('es-ES', { maximumFractionDigits:1 })} %/año`;
-if (ing.horizonte === '1') pintarMeses(sel);
+$('iProyRes').innerHTML = `Hoy <b>${eur.format(S.V[h])}</b> (beneficio <span class="${S.B[h] >= 0 ? 'pos' : 'neg'}">${eur.format(S.B[h])}</span>) · en ${ing.horizonte} años ≈ <b>${eur0.format(S.V[n])}</b>: aportado ${eur0.format(S.C[n])}, beneficio <span class="pos">${eur0.format(S.B[n])}</span> · con ${(rPond * 100).toLocaleString('es-ES', { maximumFractionDigits:1 })} %/año`;
 dibujarProy(box, S);
 }
 const mesMax = () => hoyStr().slice(0, 7), mesMin = () => INI_GRAFICA.slice(0, 7);
@@ -1268,29 +1259,27 @@ let base = 0, dif = 0;
 fondos.forEach(f => { const va = f.valor(a); if (va > 0) { base += va; dif += f.valor(d) - va - (f.cont(d) - f.cont(a)); } });
 return { base, dif };
 }
-function pintarMeses(sel) {   // variación de cada mes del año en curso y total acumulado (solo fondos con precios reales)
-const conPx = sel.filter(f => f.px), hoy = hoyStr(), anio = hoy.slice(0, 4), meses = [];
-if (!conPx.length) return;
+function pintarAnio(sel, box) {   // 1 año: un punto por mes del año en curso, sin proyección, con la variación de cada mes encima
+const conPx = sel.filter(f => f.px), hoy = hoyStr(), anio = hoy.slice(0, 4);
+const G = [sumarDias(anio + '-01-01', -1)], P = [null], E = [null];   // se parte del cierre del año anterior
 let fa = 1, ea = 0, hay = false;
 for (let m = 1; m <= +hoy.slice(5, 7); m++) {
 const mes = anio + '-' + String(m).padStart(2, '0');
-let ant = sumarDias(mes + '-01', -1), fm = 1, em = 0;
+let ant = G[G.length - 1], fm = 1, em = 0;
 for (let k = 1, ult = new Date(+anio, m, 0).getDate(); k <= ult; k++) {
 const d = mes + '-' + String(k).padStart(2, '0'); if (d > hoy) break;
 const c = cambioDia(conPx, ant, d); if (c.base > 0) { fm *= 1 + c.dif / c.base; em += c.dif; }
 ant = d;
 }
-const p = (fm - 1) * 100, vacio = Math.abs(p) < .005 && Math.abs(em) < .005;   // sin cambio o sin datos: no se pone nada
+const p = (fm - 1) * 100, vacio = Math.abs(p) < .005;   // sin cambio o sin datos: no se pone nada
 fa *= fm; ea += em; if (!vacio) hay = true;
-meses.push({ nombre:capital(new Date(+anio, m - 1, 1).toLocaleDateString('es-ES', { month:'short' }).replace('.', '')), p, e:em, vacio });
+G.push(ant); P.push(vacio ? null : p); E.push(vacio ? null : em);
 }
-if (!hay) return;
+const V = G.map(d => sel.reduce((t, f) => t + f.valor(d), 0)), C = G.map(d => sel.reduce((t, f) => t + f.cont(d), 0)), B = V.map((v, i) => v - C[i]), n = G.length;
 const signo = v => v > 0 ? '+' : '', cl = v => v >= 0 ? 'pos' : 'neg';
-const pct = v => signo(v) + v.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' %';
 const total = (fa - 1) * 100;
-$('iMeses').innerHTML = `En lo que va de ${anio}: <b class="${cl(total)}">${pct(total)}</b> · <b class="${cl(ea)}">${signo(ea)}${eur.format(ea)}</b> <span style="color:var(--ink3)">(sin contar aportaciones${conPx.length < sel.length ? ' ni inversiones sin precios' : ''})</span><div class="g">`
-+ meses.map(x => `<div>${x.nombre}${x.vacio ? '' : `<b class="${cl(x.p)}">${pct(x.p)}</b><span class="${cl(x.e)}">${signo(x.e)}${eur0.format(x.e)}</span>`}</div>`).join('') + '</div>';
-$('iMeses').classList.remove('hidden'); $('iProy').classList.add('anual');
+$('iProyRes').innerHTML = `Hoy <b>${eur.format(V[n - 1])}</b> (beneficio <span class="${cl(B[n - 1])}">${eur.format(B[n - 1])}</span>)` + (hay ? ` · en lo que va de ${anio}: <b class="${cl(total)}">${signo(total)}${total.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 })} %</b> (<span class="${cl(ea)}">${signo(ea)}${eur.format(ea)}</span>, sin contar aportaciones${conPx.length < sel.length ? ' ni inversiones sin precios' : ''})` : '');
+dibujarProy(box, { G, iHoy:n - 1, V, C, B, P, E, diario:true, mensual:true });
 }
 function pintarDia(sel, box) {   // un punto por día del mes elegido (hasta hoy)
 const hoy = hoyStr(), [ay, am] = ing.diaMes.split('-').map(Number), G = [];
@@ -1320,7 +1309,7 @@ const fk = v => dia ? Math.round(v).toLocaleString('es-ES') : Math.abs(v) >= 100
 let g = '';
 for (let v = Math.ceil(mn / step) * step; v <= mx; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--ink3)' : 'var(--grid)'}"/><text x="${L - 5}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink3)">${fk(v)}</text>`;
 const nl = Math.min(6, Math.max(2, Math.floor((W - L - R) / 70)));
-if (dia) { const cada = Math.max(1, Math.ceil(34 / ((W - L - R) / Math.max(1, n - 1)))); for (let i = 0; i < n; i += cada) g += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="var(--ink3)">${+G[i].slice(8)}</text>`; }
+if (dia) { const cada = Math.max(1, Math.ceil(34 / ((W - L - R) / Math.max(1, n - 1)))); for (let i = 0; i < n; i += cada) g += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="var(--ink3)">${S.mensual ? new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', i ? { month:'short' } : { month:'short', year:'2-digit' }).replace('.', '') : +G[i].slice(8)}</text>`; }
 else for (let k = 0; k < nl; k++) { const i = Math.round(k * (n - 1) / (nl - 1)); g += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === nl - 1 ? 'end' : 'middle'}" font-size="10.5" fill="var(--ink3)">${n <= 36 ? new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', { month:'short', year:'2-digit' }) : G[i].slice(0, 4)}</text>`; }
 const tramo = (arr, a, b) => arr.slice(a, b + 1).map((v, j) => (j ? 'L' : 'M') + x(a + j).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
 const linea = (arr, color, w) => `<path d="${tramo(arr, 0, iHoy)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round"/>` + (iHoy < n - 1 ? `<path d="${tramo(arr, iHoy, n - 1)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-dasharray="6 4" stroke-linejoin="round"/>` : '');
@@ -1338,7 +1327,7 @@ const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
 const i = Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))));
 $('pCross').classList.remove('hidden'); $('pCl').setAttribute('x1', x(i)); $('pCl').setAttribute('x2', x(i));
 const e = dia || i <= iHoy ? eur : eur0;
-tip.innerHTML = `<b>${new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', dia ? { weekday:'short', day:'numeric', month:'short', year:'numeric' } : { month:'short', year:'numeric' })}</b>${i > iHoy ? ' · proyección' : ''}<br>Valor ${e.format(V[i])}<br><span style="color:var(--ink2)">Aportado ${e.format(C[i])}</span><br><span class="${B[i] >= 0 ? 'pos' : 'neg'}">Beneficio ${e.format(B[i])}</span>` + (dia && S.P && S.P[i] != null ? `<br><span class="${S.P[i] > 0 ? 'pos' : 'neg'}">${pct(S.P[i])} en el día</span>` : '');
+tip.innerHTML = `<b>${new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', dia && !S.mensual ? { weekday:'short', day:'numeric', month:'short', year:'numeric' } : { month:'short', year:'numeric' })}</b>${i > iHoy ? ' · proyección' : ''}<br>Valor ${e.format(V[i])}<br><span style="color:var(--ink2)">Aportado ${e.format(C[i])}</span><br><span class="${B[i] >= 0 ? 'pos' : 'neg'}">Beneficio ${e.format(B[i])}</span>` + (dia && S.P && S.P[i] != null ? `<br><span class="${S.P[i] > 0 ? 'pos' : 'neg'}">${pct(S.P[i])} en el ${S.mensual ? 'mes' : 'día'}${S.E ? ' (' + (S.E[i] > 0 ? '+' : '') + eur.format(S.E[i]) + ')' : ''}</span>` : '');
 tip.classList.remove('hidden');
 tip.style.left = Math.min(Math.max(x(i) / W * r.width - 50, 0), r.width - 130) + 'px';
 };
