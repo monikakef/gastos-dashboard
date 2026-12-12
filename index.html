@@ -1260,11 +1260,18 @@ const n = G.length, d00 = sumarDias(G[0], -1), v00 = sel.reduce((t, f) => t + f.
 const camb = B[n - 1] - b00, nav = sel.map(f => f.fechaNav).filter(Boolean).sort().pop();
 const corta = d => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short' });
 $('iProyRes').innerHTML = `${capital(new Date(ay, am - 1, 1).toLocaleDateString('es-ES', { month:'long', year:'numeric' }))}: <b>${eur.format(V[n - 1])}</b> el ${corta(G[n - 1])} · beneficio del mes <span class="${camb >= 0 ? 'pos' : 'neg'}">${camb >= 0 ? '+' : ''}${eur.format(camb)}${v00 > 0 ? ' (' + (camb >= 0 ? '+' : '') + (camb / v00 * 100).toLocaleString('es-ES', { maximumFractionDigits:1 }) + ' %)' : ''}</span> · aportado ${eur.format(C[n - 1])}${nav ? ' · último VL publicado: ' + corta(nav) : ''}`;
-dibujarProy(box, { G, iHoy:n - 1, V, C, B, diario:true });
+// % de subida o bajada de cada día: solo mercado (sin las aportaciones) y solo de los fondos con precios reales
+const conPx = sel.filter(f => f.px);
+const P = G.map((d, i) => { const a = i ? G[i - 1] : d00; let base = 0, dif = 0; conPx.forEach(f => { const va = f.valor(a); if (va > 0) { base += va; dif += f.valor(d) - va - (f.cont(d) - f.cont(a)); } });
+const p = base > 0 ? dif / base * 100 : 0; return Math.abs(p) < .005 ? null : p; });   // sin cambio o sin datos: no se pone nada
+dibujarProy(box, { G, iHoy:n - 1, V, C, B, P, diario:true });
 }
 function dibujarProy(box, S) {
 const { G, iHoy, V, C, B } = S, n = G.length, dia = !!S.diario;
-const W = Math.max(box.clientWidth, 220), H = Math.max(box.clientHeight, 150), L = 46, R = 8, T = 8, Bm = 20;
+const W = Math.max(box.clientWidth, 220), H = Math.max(box.clientHeight, 150), L = 46, Bm = 20;
+const paso = dia && n > 1 ? (W - L - 8) / (n - 1) : W, girado = paso < 46;   // % diario: en horizontal si cabe, si no en vertical
+const R = dia && !girado ? 24 : 8, T = dia && S.P ? (girado ? 44 : 22) : 8;
+const pct = v => (v > 0 ? '+' : '') + v.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' %';
 let mn = Math.min(0, ...B), mx = Math.max(...V, ...C, 1) * 1.04;
 if (dia) { const lo = Math.min(...V, ...C), hi = Math.max(...V, ...C), pad = Math.max((hi - lo) * .15, hi * .005, 1); mn = Math.max(0, lo - pad); mx = hi + pad; }
 const x = i => L + (n > 1 ? i / (n - 1) : .5) * (W - L - R), y = v => T + (1 - (v - mn) / (mx - mn)) * (H - T - Bm);
@@ -1279,6 +1286,8 @@ const tramo = (arr, a, b) => arr.slice(a, b + 1).map((v, j) => (j ? 'L' : 'M') +
 const linea = (arr, color, w) => `<path d="${tramo(arr, 0, iHoy)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round"/>` + (iHoy < n - 1 ? `<path d="${tramo(arr, iHoy, n - 1)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-dasharray="6 4" stroke-linejoin="round"/>` : '');
 if (dia) g += linea(C, 'var(--ink3)', 1.8) + linea(V, 'var(--s1)', 2.6) + V.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${n > 20 ? 2.2 : 3}" fill="var(--s1)"/>`).join('');
 else g += linea(C, 'var(--ink3)', 1.8) + linea(V, 'var(--s1)', 2.6) + linea(B, 'var(--good)', 2.6);
+if (dia && S.P && paso >= 11) g += S.P.map((v, i) => { if (v == null) return ''; const px = x(i).toFixed(1), py = (y(V[i]) - 8).toFixed(1), c = v > 0 ? 'var(--good)' : 'var(--bad)';
+return girado ? `<text transform="translate(${(x(i) + 3.5).toFixed(1)} ${py}) rotate(-90)" font-size="10" font-weight="600" fill="${c}">${pct(v)}</text>` : `<text x="${px}" y="${py}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${c}">${pct(v)}</text>`; }).join('');
 if (!dia) g += `<line x1="${x(iHoy).toFixed(1)}" x2="${x(iHoy).toFixed(1)}" y1="${T}" y2="${H - Bm}" stroke="var(--ink3)" stroke-dasharray="2 3"/><text x="${(x(iHoy) + 4).toFixed(1)}" y="${T + 10}" font-size="10.5" fill="var(--ink2)">hoy</text>`;
 g += `<g id="pCross" class="hidden"><line id="pCl" y1="${T}" y2="${H - Bm}" stroke="var(--ink2)" stroke-dasharray="3 3"/></g>`;
 box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución y proyección del valor, lo aportado y el beneficio" style="display:block;touch-action:pan-y">${g}</svg><div id="pTip" class="hidden" style="position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap;line-height:1.4"></div>`;
@@ -1289,7 +1298,7 @@ const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
 const i = Math.max(0, Math.min(n - 1, Math.round((px - L) / (W - L - R) * (n - 1))));
 $('pCross').classList.remove('hidden'); $('pCl').setAttribute('x1', x(i)); $('pCl').setAttribute('x2', x(i));
 const e = dia || i <= iHoy ? eur : eur0;
-tip.innerHTML = `<b>${new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', dia ? { weekday:'short', day:'numeric', month:'short', year:'numeric' } : { month:'short', year:'numeric' })}</b>${i > iHoy ? ' · proyección' : ''}<br>Valor ${e.format(V[i])}<br><span style="color:var(--ink2)">Aportado ${e.format(C[i])}</span><br><span class="${B[i] >= 0 ? 'pos' : 'neg'}">Beneficio ${e.format(B[i])}</span>`;
+tip.innerHTML = `<b>${new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', dia ? { weekday:'short', day:'numeric', month:'short', year:'numeric' } : { month:'short', year:'numeric' })}</b>${i > iHoy ? ' · proyección' : ''}<br>Valor ${e.format(V[i])}<br><span style="color:var(--ink2)">Aportado ${e.format(C[i])}</span><br><span class="${B[i] >= 0 ? 'pos' : 'neg'}">Beneficio ${e.format(B[i])}</span>` + (dia && S.P && S.P[i] != null ? `<br><span class="${S.P[i] > 0 ? 'pos' : 'neg'}">${pct(S.P[i])} en el día</span>` : '');
 tip.classList.remove('hidden');
 tip.style.left = Math.min(Math.max(x(i) / W * r.width - 50, 0), r.width - 130) + 'px';
 };
