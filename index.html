@@ -1254,31 +1254,42 @@ A.value = y; M.value = m;
 [...M.options].forEach(o => { const k = y + '-' + o.value; o.disabled = k < mesMin() || k > mesMax(); });
 $('iDPrev').disabled = ing.diaMes <= mesMin(); $('iDNext').disabled = ing.diaMes >= mesMax();
 }
-function cambioDia(fondos, a, d) {   // lo que mueve el mercado entre dos días (sin las aportaciones): base de partida y diferencia en €
+const inicioAportes = f => [...f.antes, ...f.ap].map(x => x.d).concat(f.anclado && f.aport0 > 0 ? [f.d0] : []).sort()[0];   // desde cuándo hay dinero aportado
+function cambioDia(fondos, a, d) {   // lo que mueve el mercado entre dos días: base de partida y diferencia en €, sin las aportaciones y solo desde la primera
 let base = 0, dif = 0;
-fondos.forEach(f => { const va = f.valor(a); if (va > 0) { base += va; dif += f.valor(d) - va - (f.cont(d) - f.cont(a)); } });
+fondos.forEach(f => {
+const ini = inicioAportes(f); if (!ini || a < ini) return;
+const va = f.valor(a); if (va <= 0) return;
+base += va; dif += f.valor(d) - va - [...f.antes, ...f.ap].reduce((t, x) => x.d > a && x.d <= d ? t + x.a : t, 0);
+});
 return { base, dif };
 }
 function pintarAnio(sel, box) {   // 1 año: un punto por mes del año en curso, sin proyección, con la variación de cada mes encima
 const conPx = sel.filter(f => f.px), hoy = hoyStr(), anio = hoy.slice(0, 4);
-const G = [sumarDias(anio + '-01-01', -1)], P = [null], E = [null];   // se parte del cierre del año anterior
+const cierre = sumarDias(anio + '-01-01', -1), primera = sel.map(inicioAportes).filter(Boolean).sort()[0];
+if (!primera || primera > hoy) { box.innerHTML = '<div class="empty">Todavía no hay aportaciones.</div>'; $('iProyRes').innerHTML = ''; return; }
+const desde = primera > cierre ? primera : cierre;   // cierre del año anterior, o la primera aportación si es posterior
+const G = [desde], P = [null], E = [null];
 let fa = 1, ea = 0, hay = false;
-for (let m = 1; m <= +hoy.slice(5, 7); m++) {
+for (let m = desde > cierre ? +desde.slice(5, 7) : 1; m <= +hoy.slice(5, 7); m++) {
 const mes = anio + '-' + String(m).padStart(2, '0');
 let ant = G[G.length - 1], fm = 1, em = 0;
 for (let k = 1, ult = new Date(+anio, m, 0).getDate(); k <= ult; k++) {
 const d = mes + '-' + String(k).padStart(2, '0'); if (d > hoy) break;
+if (d <= desde) continue;
 const c = cambioDia(conPx, ant, d); if (c.base > 0) { fm *= 1 + c.dif / c.base; em += c.dif; }
 ant = d;
 }
+if (ant <= G[G.length - 1]) continue;
 const p = (fm - 1) * 100, vacio = Math.abs(p) < .005;   // sin cambio o sin datos: no se pone nada
 fa *= fm; ea += em; if (!vacio) hay = true;
 G.push(ant); P.push(vacio ? null : p); E.push(vacio ? null : em);
 }
-const V = G.map(d => sel.reduce((t, f) => t + f.valor(d), 0)), C = G.map(d => sel.reduce((t, f) => t + f.cont(d), 0)), B = V.map((v, i) => v - C[i]), n = G.length;
+const suma = (d, campo) => sel.reduce((t, f) => inicioAportes(f) <= d ? t + f[campo](d) : t, 0);
+const V = G.map(d => suma(d, 'valor')), C = G.map(d => suma(d, 'cont')), B = V.map((v, i) => v - C[i]), n = G.length;
 const signo = v => v > 0 ? '+' : '', cl = v => v >= 0 ? 'pos' : 'neg';
 const total = (fa - 1) * 100;
-$('iProyRes').innerHTML = `Hoy <b>${eur.format(V[n - 1])}</b> (beneficio <span class="${cl(B[n - 1])}">${eur.format(B[n - 1])}</span>)` + (hay ? ` · en lo que va de ${anio}: <b class="${cl(total)}">${signo(total)}${total.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 })} %</b> (<span class="${cl(ea)}">${signo(ea)}${eur.format(ea)}</span>, sin contar aportaciones${conPx.length < sel.length ? ' ni inversiones sin precios' : ''})` : '');
+$('iProyRes').innerHTML = `Hoy <b>${eur.format(V[n - 1])}</b> (beneficio <span class="${cl(B[n - 1])}">${eur.format(B[n - 1])}</span>)` + (hay ? ` · ${desde > cierre ? 'desde el ' + new Date(desde + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short' }) : 'en lo que va de ' + anio}: <b class="${cl(total)}">${signo(total)}${total.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 })} %</b> (<span class="${cl(ea)}">${signo(ea)}${eur.format(ea)}</span>, sin contar aportaciones${conPx.length < sel.length ? ' ni inversiones sin precios' : ''})` : '');
 dibujarProy(box, { G, iHoy:n - 1, V, C, B, P, E, diario:true, mensual:true });
 }
 function pintarDia(sel, box) {   // un punto por día del mes elegido (hasta hoy)
