@@ -146,6 +146,12 @@ h2 { font-size:13px; margin:0 0 6px; font-weight:600; color:var(--ink2); display
 .vbar .seg button { padding:3px 10px; font-size:12px; }
 .dsel { display:flex; gap:6px; align-items:center; } .dsel .btn2 { padding:3px 12px; font-size:15px; } .dsel .sort { font-size:13px; }
 .m.pos, .pos { color:var(--good); } .neg { color:var(--bad); }
+#iProy.anual { overflow:auto; }
+#iProy.anual #iProyBox { min-height:170px !important; }
+#iMeses { flex:none; margin-top:6px; padding-top:6px; border-top:1px solid var(--line); font-size:12px; color:var(--ink2); }
+#iMeses .g { display:grid; grid-template-columns:repeat(auto-fill,minmax(66px,1fr)); gap:4px; margin-top:5px; text-align:center; font-size:11px; }
+#iMeses .g > div { border:1px solid var(--line); border-radius:8px; padding:3px 2px; min-height:47px; }
+#iMeses .g b { display:block; font-size:12px; }
 dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:16px; width:min(92vw,380px); }
 dialog { max-height:92vh; overflow:auto; }
 .vSec { font-size:12px; font-weight:600; color:var(--ink2); text-transform:uppercase; letter-spacing:.04em; margin:12px 0 6px; border-top:1px solid var(--line); padding-top:10px; }
@@ -212,6 +218,8 @@ html, body { height:auto; min-height:100%; overflow:auto; overscroll-behavior:au
 .hside { flex:none; height:480px; min-height:0; }
 #iFondos { max-height:none !important; }
 #iProy { flex:none !important; height:520px; min-height:0 !important; }
+#iProy.anual { height:auto; }
+#iProy.anual #iProyBox { flex:none !important; height:300px; }
 .fRow { flex:none; }
 }
 /* Tema «libro de cuentas»: niebla verdosa, tinta verde-negra y azul ultramar. Las cifras grandes van en Bricolage Grotesque; el resto, tipografía del sistema. La tarjeta principal de cada vista es la única pieza invertida. */
@@ -349,6 +357,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <div class="delta" id="iProyRes" style="margin:0 0 4px"></div>
 <div class="legend" id="iLeg" style="margin-bottom:4px"><span><i style="border-top:2.5px solid var(--s1)"></i>valor</span><span><i style="border-top:2px solid var(--ink3)"></i>aportado</span><span><i style="border-top:2.5px solid var(--good)"></i>beneficio (interés compuesto)</span><span style="color:var(--ink3)">- - proyección</span></div>
 <div id="iProyBox" style="flex:1;min-height:0;position:relative"></div>
+<div id="iMeses" class="hidden"></div>
 </section>
 </div>
 <section class="card hidden" id="iEst" style="flex:1;min-height:0;overflow:auto">
@@ -1233,12 +1242,14 @@ $('iDia').classList.toggle('hidden', !dia); $('iHor').classList.toggle('hidden',
 const lg = $('iLeg').children; lg[2].style.display = lg[3].style.display = dia ? 'none' : '';
 $('iProyT').textContent = hist ? 'Histórico' : dia ? 'Valor día a día' : 'Evolución y proyección';
 if (dia) poblarDia();
+$('iMeses').classList.add('hidden'); $('iProy').classList.remove('anual');
 if (!sel.length) { box.innerHTML = `<div class="empty">${ing.sub === 'planes' ? 'Añade un plan de pensiones' : 'Añade un fondo'} para ver la evolución y la proyección.</div>`; $('iProyRes').innerHTML = ''; return; }
 if (hist) { pintarHistFondo(sel[0], box); return; }
 if (dia) { pintarDia(sel, box); return; }
 const S = serieFondos(sel, +ing.horizonte), n = S.V.length - 1, h = S.iHoy, tot = sel.reduce((s, f) => s + f.hoy, 0);
 const rPond = tot > 0 ? sel.reduce((s, f) => s + f.r * f.hoy, 0) / tot : 0;
 $('iProyRes').innerHTML = `Hoy <b>${eur.format(S.V[h])}</b> (beneficio <span class="${S.B[h] >= 0 ? 'pos' : 'neg'}">${eur.format(S.B[h])}</span>) · en ${ing.horizonte} ${ing.horizonte === '1' ? 'año' : 'años'} ≈ <b>${eur0.format(S.V[n])}</b>: aportado ${eur0.format(S.C[n])}, beneficio <span class="pos">${eur0.format(S.B[n])}</span> · con ${(rPond * 100).toLocaleString('es-ES', { maximumFractionDigits:1 })} %/año`;
+if (ing.horizonte === '1') pintarMeses(sel);
 dibujarProy(box, S);
 }
 const mesMax = () => hoyStr().slice(0, 7), mesMin = () => INI_GRAFICA.slice(0, 7);
@@ -1252,6 +1263,35 @@ A.value = y; M.value = m;
 [...M.options].forEach(o => { const k = y + '-' + o.value; o.disabled = k < mesMin() || k > mesMax(); });
 $('iDPrev').disabled = ing.diaMes <= mesMin(); $('iDNext').disabled = ing.diaMes >= mesMax();
 }
+function cambioDia(fondos, a, d) {   // lo que mueve el mercado entre dos días (sin las aportaciones): base de partida y diferencia en €
+let base = 0, dif = 0;
+fondos.forEach(f => { const va = f.valor(a); if (va > 0) { base += va; dif += f.valor(d) - va - (f.cont(d) - f.cont(a)); } });
+return { base, dif };
+}
+function pintarMeses(sel) {   // variación de cada mes del año en curso y total acumulado (solo fondos con precios reales)
+const conPx = sel.filter(f => f.px), hoy = hoyStr(), anio = hoy.slice(0, 4), meses = [];
+if (!conPx.length) return;
+let fa = 1, ea = 0, hay = false;
+for (let m = 1; m <= +hoy.slice(5, 7); m++) {
+const mes = anio + '-' + String(m).padStart(2, '0');
+let ant = sumarDias(mes + '-01', -1), fm = 1, em = 0;
+for (let k = 1, ult = new Date(+anio, m, 0).getDate(); k <= ult; k++) {
+const d = mes + '-' + String(k).padStart(2, '0'); if (d > hoy) break;
+const c = cambioDia(conPx, ant, d); if (c.base > 0) { fm *= 1 + c.dif / c.base; em += c.dif; }
+ant = d;
+}
+const p = (fm - 1) * 100, vacio = Math.abs(p) < .005 && Math.abs(em) < .005;   // sin cambio o sin datos: no se pone nada
+fa *= fm; ea += em; if (!vacio) hay = true;
+meses.push({ nombre:capital(new Date(+anio, m - 1, 1).toLocaleDateString('es-ES', { month:'short' }).replace('.', '')), p, e:em, vacio });
+}
+if (!hay) return;
+const signo = v => v > 0 ? '+' : '', cl = v => v >= 0 ? 'pos' : 'neg';
+const pct = v => signo(v) + v.toLocaleString('es-ES', { minimumFractionDigits:2, maximumFractionDigits:2 }) + ' %';
+const total = (fa - 1) * 100;
+$('iMeses').innerHTML = `En lo que va de ${anio}: <b class="${cl(total)}">${pct(total)}</b> · <b class="${cl(ea)}">${signo(ea)}${eur.format(ea)}</b> <span style="color:var(--ink3)">(sin contar aportaciones${conPx.length < sel.length ? ' ni inversiones sin precios' : ''})</span><div class="g">`
++ meses.map(x => `<div>${x.nombre}${x.vacio ? '' : `<b class="${cl(x.p)}">${pct(x.p)}</b><span class="${cl(x.e)}">${signo(x.e)}${eur0.format(x.e)}</span>`}</div>`).join('') + '</div>';
+$('iMeses').classList.remove('hidden'); $('iProy').classList.add('anual');
+}
 function pintarDia(sel, box) {   // un punto por día del mes elegido (hasta hoy)
 const hoy = hoyStr(), [ay, am] = ing.diaMes.split('-').map(Number), G = [];
 for (let k = 1, ult = new Date(ay, am, 0).getDate(); k <= ult; k++) { const d = ing.diaMes + '-' + String(k).padStart(2, '0'); if (d > hoy) break; G.push(d); }
@@ -1262,7 +1302,7 @@ const corta = d => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day:'
 $('iProyRes').innerHTML = `${capital(new Date(ay, am - 1, 1).toLocaleDateString('es-ES', { month:'long', year:'numeric' }))}: <b>${eur.format(V[n - 1])}</b> el ${corta(G[n - 1])} · beneficio del mes <span class="${camb >= 0 ? 'pos' : 'neg'}">${camb >= 0 ? '+' : ''}${eur.format(camb)}${v00 > 0 ? ' (' + (camb >= 0 ? '+' : '') + (camb / v00 * 100).toLocaleString('es-ES', { maximumFractionDigits:1 }) + ' %)' : ''}</span> · aportado ${eur.format(C[n - 1])}${nav ? ' · último VL publicado: ' + corta(nav) : ''}`;
 // % de subida o bajada de cada día: solo mercado (sin las aportaciones) y solo de los fondos con precios reales
 const conPx = sel.filter(f => f.px);
-const P = G.map((d, i) => { const a = i ? G[i - 1] : d00; let base = 0, dif = 0; conPx.forEach(f => { const va = f.valor(a); if (va > 0) { base += va; dif += f.valor(d) - va - (f.cont(d) - f.cont(a)); } });
+const P = G.map((d, i) => { const { base, dif } = cambioDia(conPx, i ? G[i - 1] : d00, d);
 const p = base > 0 ? dif / base * 100 : 0; return Math.abs(p) < .005 ? null : p; });   // sin cambio o sin datos: no se pone nada
 dibujarProy(box, { G, iHoy:n - 1, V, C, B, P, diario:true });
 }
