@@ -343,7 +343,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <div id="iFondosL"></div>
 </section>
 <section class="card hidden" id="iProy" style="flex:1;min-height:170px">
-<h2><span id="iProyT">Evolución y proyección</span><select class="sort" id="iHor" aria-label="Años de proyección"><option value="5">5 años</option><option value="10">10 años</option><option value="20">20 años</option><option value="30">30 años</option></select></h2>
+<h2><span id="iProyT">Evolución y proyección</span><select class="sort" id="iHor" aria-label="Años de proyección"><option value="1">1 año</option><option value="5">5 años</option><option value="10">10 años</option><option value="20">20 años</option><option value="30">30 años</option></select></h2>
 <div class="vbar"><div class="seg" id="iVista" role="group" aria-label="Tipo de vista"><button data-vi="mes" aria-pressed="true">Evolución</button><button data-vi="dia" aria-pressed="false">Día a día</button></div>
 <div class="dsel hidden" id="iDia"><button id="iDPrev" type="button" class="btn2" aria-label="Mes anterior">‹</button><select class="sort" id="iDM" aria-label="Mes"></select><select class="sort" id="iDA" aria-label="Año"></select><button id="iDNext" type="button" class="btn2" aria-label="Mes siguiente">›</button></div></div>
 <div class="delta" id="iProyRes" style="margin:0 0 4px"></div>
@@ -761,7 +761,7 @@ setView();
 }
 /* ---------- Resumen e Inversión: filas en Supabase, protegidas con un código de acceso propio ---------- */
 const SB = { url:'https://gzewqeoqsgoljzuglwpc.supabase.co', key:'sb_publishable_d2gsiwOPJwDyoKoIjgKIvA_WbVyoBJf' };
-const ing = { anio:null, items:[], fondos:[], estado:'idle', msg:'', hayCodigo:null, code:LS('ingCode') || '', gran:LS('iGran') === 'y' ? 'y' : 'm', selKey:null, fresh:true, editId:null, sub:['aport', 'fondos', 'planes', 'resumen'].includes(LS('iSub')) ? LS('iSub') : 'aport', horizonte:['5', '10', '20', '30'].includes(LS('iHor')) ? LS('iHor') : '10', fondoSel:null, pat:[], esub:LS('eSub') === 'largo' ? 'largo' : 'resumen', est:{ main:{ k:null, d:1 }, lg:{ k:null, d:1 }, sim:{ k:null, d:1 } }, simF:LS('simF') || '2028-05-06', rsub:['estado', 'sim'].includes(LS('rSub')) ? LS('rSub') : 'graf', vista:LS('iVista') === 'dia' ? 'dia' : 'mes', diaMes:null };
+const ing = { anio:null, items:[], fondos:[], estado:'idle', msg:'', hayCodigo:null, code:LS('ingCode') || '', gran:LS('iGran') === 'y' ? 'y' : 'm', selKey:null, fresh:true, editId:null, sub:['aport', 'fondos', 'planes', 'resumen'].includes(LS('iSub')) ? LS('iSub') : 'aport', horizonte:['1', '5', '10', '20', '30'].includes(LS('iHor')) ? LS('iHor') : '10', fondoSel:null, pat:[], esub:LS('eSub') === 'largo' ? 'largo' : 'resumen', est:{ main:{ k:null, d:1 }, lg:{ k:null, d:1 }, sim:{ k:null, d:1 } }, simF:LS('simF') || '2028-05-06', rsub:['estado', 'sim'].includes(LS('rSub')) ? LS('rSub') : 'graf', vista:LS('iVista') === 'dia' ? 'dia' : 'mes', diaMes:null };
 ing.hr = ['7d', '1m', '3m', '1y', '3y'].includes(LS('iHr')) ? LS('iHr') : '1m';   // periodo del histórico de un fondo
 ing.catF = LS('iCatF') || '';   // categoría de ingresos filtrada en Resumen ('' = todas)
 const TOPE_RESUMEN = 5000;   // máximo visible en la gráfica mes a mes del Resumen (€)
@@ -1238,7 +1238,7 @@ if (hist) { pintarHistFondo(sel[0], box); return; }
 if (dia) { pintarDia(sel, box); return; }
 const S = serieFondos(sel, +ing.horizonte), n = S.V.length - 1, h = S.iHoy, tot = sel.reduce((s, f) => s + f.hoy, 0);
 const rPond = tot > 0 ? sel.reduce((s, f) => s + f.r * f.hoy, 0) / tot : 0;
-$('iProyRes').innerHTML = `Hoy <b>${eur.format(S.V[h])}</b> (beneficio <span class="${S.B[h] >= 0 ? 'pos' : 'neg'}">${eur.format(S.B[h])}</span>) · en ${ing.horizonte} años ≈ <b>${eur0.format(S.V[n])}</b>: aportado ${eur0.format(S.C[n])}, beneficio <span class="pos">${eur0.format(S.B[n])}</span> · con ${(rPond * 100).toLocaleString('es-ES', { maximumFractionDigits:1 })} %/año`;
+$('iProyRes').innerHTML = `Hoy <b>${eur.format(S.V[h])}</b> (beneficio <span class="${S.B[h] >= 0 ? 'pos' : 'neg'}">${eur.format(S.B[h])}</span>) · en ${ing.horizonte} ${ing.horizonte === '1' ? 'año' : 'años'} ≈ <b>${eur0.format(S.V[n])}</b>: aportado ${eur0.format(S.C[n])}, beneficio <span class="pos">${eur0.format(S.B[n])}</span> · con ${(rPond * 100).toLocaleString('es-ES', { maximumFractionDigits:1 })} %/año`;
 dibujarProy(box, S);
 }
 const mesMax = () => hoyStr().slice(0, 7), mesMin = () => INI_GRAFICA.slice(0, 7);
@@ -1281,7 +1281,7 @@ let g = '';
 for (let v = Math.ceil(mn / step) * step; v <= mx; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="${v === 0 ? 'var(--ink3)' : 'var(--grid)'}"/><text x="${L - 5}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink3)">${fk(v)}</text>`;
 const nl = Math.min(6, Math.max(2, Math.floor((W - L - R) / 70)));
 if (dia) { const cada = Math.max(1, Math.ceil(34 / ((W - L - R) / Math.max(1, n - 1)))); for (let i = 0; i < n; i += cada) g += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="var(--ink3)">${+G[i].slice(8)}</text>`; }
-else for (let k = 0; k < nl; k++) { const i = Math.round(k * (n - 1) / (nl - 1)); g += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === nl - 1 ? 'end' : 'middle'}" font-size="10.5" fill="var(--ink3)">${G[i].slice(0, 4)}</text>`; }
+else for (let k = 0; k < nl; k++) { const i = Math.round(k * (n - 1) / (nl - 1)); g += `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === nl - 1 ? 'end' : 'middle'}" font-size="10.5" fill="var(--ink3)">${n <= 36 ? new Date(G[i] + 'T12:00:00').toLocaleDateString('es-ES', { month:'short', year:'2-digit' }) : G[i].slice(0, 4)}</text>`; }
 const tramo = (arr, a, b) => arr.slice(a, b + 1).map((v, j) => (j ? 'L' : 'M') + x(a + j).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
 const linea = (arr, color, w) => `<path d="${tramo(arr, 0, iHoy)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round"/>` + (iHoy < n - 1 ? `<path d="${tramo(arr, iHoy, n - 1)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-dasharray="6 4" stroke-linejoin="round"/>` : '');
 if (dia) g += linea(C, 'var(--ink3)', 1.8) + linea(V, 'var(--s1)', 2.6) + V.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${n > 20 ? 2.2 : 3}" fill="var(--s1)"/>`).join('');
