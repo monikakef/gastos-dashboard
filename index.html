@@ -537,7 +537,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <section class="card catsCard"><h2><span id="sCatsT">Por categoría</span><span class="label" id="sCatsN"></span></h2><div class="scroll" id="sCats"></div></section>
 </div>
 </section>
-<div class="foot"><span id="updated"></span> <button id="reload">Recargar</button> <button id="logout">Salir</button></div>
+<div class="foot"><span id="updated"></span> <button id="nuevos" class="hidden" type="button">Hay datos nuevos: cargar</button> <button id="reload">Recargar</button> <button id="logout">Salir</button></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -570,11 +570,22 @@ const t = DATA.transactions.find(y => String(y.id || y._tri) === String(x.id)); 
 if (x.borrar) DATA.transactions = DATA.transactions.filter(y => y !== t); else Object.assign(t, x.c);
 });
 }
+let claveSesion = null, revisadoDatos = Date.now();
+async function revisarNovedades() {   // al volver a la app, y cada 5 min con ella abierta
+if (document.visibilityState !== 'visible' || !DATA) return;
+if (ing.estado === 'ok') ing.fondos.forEach(f => { const e = isinEfectivo(f); if (e) cargarPrecios(e); });
+if (!claveSesion || Date.now() - revisadoDatos < 10 * 60e3) return;
+revisadoDatos = Date.now();
+try { const n = await descifrar(claveSesion); if (Date.parse(n.generated) > Date.parse(DATA.generated)) $('nuevos').classList.remove('hidden'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', revisarNovedades);
+setInterval(revisarNovedades, 5 * 60e3);
 async function entrar(pw, remember) {
 $('err').textContent = '';
 try { DATA = await descifrar(pw); }
 catch (e) { $('err').textContent = e.message.startsWith('No se') ? e.message : 'Contraseña incorrecta'; LSset('pw', null); return false; }
 if (remember) LSset('pw', pw);
+claveSesion = pw;
 pendAplicar();
 iniciar();
 return true;
@@ -1005,23 +1016,24 @@ let lo = 0, hi = serie.length - 1, r = -1;
 while (lo <= hi) { const mid = (lo + hi) >> 1; if (serie[mid][0] <= d) { r = mid; lo = mid + 1; } else hi = mid - 1; }
 return serie[r < 0 ? 0 : r][1];
 }
-// Frecuencia de precios: ETF casi en directo (2 min); fondos y planes se refrescan a las 00:00, 08:00, 15:00 y 19:00 (hora de Madrid)
-const offMadrid = t => { const p = new Intl.DateTimeFormat('en-US', { timeZone:'Europe/Madrid', hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }).formatToParts(new Date(t)), g = k => +p.find(x => x.type === k).value; return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - Math.floor(t / 1000) * 1000; };
-function ultimoSlot(now) {
-const off = offMadrid(now), l = new Date(now + off), y = l.getUTCFullYear(), m = l.getUTCMonth(), d = l.getUTCDate();
-let best = 0;
-for (const dd of [d - 1, d]) for (const h of [0, 8, 15, 19]) { const wall = Date.UTC(y, m, dd, h), t = wall - offMadrid(wall - off); if (t <= now && t > best) best = t; }
-return best;
-}
-const pxVigente = c => c.d && c.d.tipo === 'ETF' ? Date.now() - c.t < 120e3 : c.t >= ultimoSlot(Date.now());
+// Frecuencia de precios: ETF cada 2 min; fondos y planes cada 30 min. Lo guardado se enseña al momento y se vuelve a pedir por detrás.
+const caducidad = d => d.tipo === 'ETF' ? 120e3 : 30 * 60e3;
+const ultimaDe = d => d.serie && d.serie.length ? d.serie[d.serie.length - 1][0] : '';
 function cargarPrecios(isin, force) {
-const p = precios[isin];
-if (!force && p) return;   // ya cargado, en curso o fallido: un fallo solo se reintenta a mano (botón «reintentar»)
-if (!force) { try { const c = JSON.parse(LS('px_' + isin) || 'null'); if (c && pxVigente(c)) { precios[isin] = { estado:'ok', ...c.d }; return; } } catch (e) {} }
-precios[isin] = { estado:'cargando' };
+let p = precios[isin];
+if (!force && !p) { try { const c = JSON.parse(LS('px_' + isin) || 'null'); if (c && c.d && c.d.serie) p = precios[isin] = { estado:'ok', ...c.d, t:c.t }; } catch (e) {} }
+// un fallo sin datos previos solo se reintenta a mano (botón «reintentar»)
+if (!force && p && (p.estado !== 'ok' || p.revisando || Date.now() - Math.max(p.t, p.intento || 0) < caducidad(p))) return;
+const antes = p && p.estado === 'ok' ? p : null;
+if (antes) antes.revisando = true; else precios[isin] = { estado:'cargando' };
 fetch(SB.url + '/functions/v1/precios-fondo', { method:'POST', headers:{ apikey:SB.key, 'Content-Type':'application/json' }, body:JSON.stringify({ codigo:ing.code, isin }) })
-.then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status); precios[isin] = { estado:'ok', ...j }; LSset('px_' + isin, JSON.stringify({ t:Date.now(), d:j })); })
-.catch(e => { precios[isin] = { estado:'error', msg:e.message }; })
+.then(async r => {
+const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+// se compara con lo que había: si lo nuevo llega más atrasado, se conservan los últimos precios ya conocidos
+const d = antes && ultimaDe(antes) > ultimaDe(j) ? { ...j, serie:[...j.serie, ...antes.serie.filter(x => x[0] > ultimaDe(j))], ultima:ultimaDe(antes) } : j, t = Date.now();
+precios[isin] = { estado:'ok', ...d, t }; LSset('px_' + isin, JSON.stringify({ t, d }));
+})
+.catch(e => { precios[isin] = antes ? { ...antes, revisando:false, intento:Date.now() } : { estado:'error', msg:e.message }; })
 .finally(() => { if (ing.estado === 'ok') pintarIng(); });
 }
 // Aportaciones periódicas de los fondos (desde la primera hasta la fecha dada), con el mismo formato que las aportaciones sueltas.
@@ -1132,7 +1144,8 @@ const clase = claseSub(), fs = modeloFondos(+ing.horizonte, clase), resumen = in
 const corta = d => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short' });
 const pc = x => x.toLocaleString('es-ES', { maximumFractionDigits:1 });
 $('iFondosT').textContent = resumen ? 'Todas las inversiones · valor estimado hoy' : clase === 'plan' ? 'Planes de pensiones · valor estimado hoy' : 'Fondos · valor estimado hoy';
-$('iFondosNota').textContent = fs.length > 1 && !resumen ? 'total ' + eur.format(fs.reduce((s, f) => s + f.hoy, 0)) : '';
+const vistos = fs.map(f => (precios[isinEfectivo(f.f)] || {}).t).filter(Boolean), comprobado = vistos.length ? 'precios comprobados a las ' + new Date(Math.min(...vistos)).toLocaleTimeString('es-ES', { hour:'2-digit', minute:'2-digit' }) : '';
+$('iFondosNota').textContent = [fs.length > 1 && !resumen ? 'total ' + eur.format(fs.reduce((s, f) => s + f.hoy, 0)) : '', comprobado].filter(Boolean).join(' · ');
 let cab = '';
 if (resumen && fs.length) {   // resumen de todas las inversiones: totales y desglose por clase
 const tot = fs.reduce((t, f) => t + f.hoy, 0), ap = fs.reduce((t, f) => t + f.aportado, 0), gn = tot - ap;
@@ -2098,6 +2111,7 @@ $('sPeriod').addEventListener('click', e => { const b = e.target.closest('button
 $('sPrev').onclick = () => { sag.month = sag.months[sag.months.indexOf(sag.month) - 1]; pintarSagunto(); };
 $('sNext').onclick = () => { sag.month = sag.months[sag.months.indexOf(sag.month) + 1]; pintarSagunto(); };
 $('reload').onclick = () => location.reload();
+$('nuevos').onclick = () => location.reload();
 $('logout').onclick = () => { LSset('pw', null); LSset('ingCode', null); location.reload(); };
 const saved = LS('pw');
 if (saved) entrar(saved, true);
