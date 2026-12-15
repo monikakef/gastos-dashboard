@@ -673,19 +673,21 @@ if (yr) { for (let y = +months[0].slice(0, 4); y <= +last.slice(0, 4); y++) keys
 else { for (let m = months[0]; m <= last; m = shiftMonth(m, 1)) keys.push(m); }
 const fi = keys.findIndex(k => by[k] > 0);
 keys = fi < 0 ? [] : keys.slice(fi);
+if (!yr) while (keys.length && keys.length < 12) keys.unshift(shiftMonth(keys[0], -1));   // por meses se ven siempre al menos 12
 const vals = keys.map(k => by[k] || 0);
 const total = vals.reduce((s, v) => s + v, 0);
+const media = !keys.length ? 0 : yr ? total / keys.length : vals.slice(-12).reduce((s, v) => s + v, 0) / 12;   // por meses: la media de los últimos 12
 const lbl = k => yr ? k : monthLabel(k);
 const nombre = !hist.cats.size ? 'Todas las categorías' : [...hist.cats].join(' + ');
 $('hLabel').textContent = nombre + (state.who === 'Total' ? ' · grupo' : ' · ' + state.who) + (nq ? ` · «${hist.q.trim()}»` : '');
 $('hHero').textContent = eur.format(total);
-$('hT1L').textContent = yr ? 'Media anual' : 'Media mensual';
-$('hT1').textContent = eur0.format(keys.length ? total / keys.length : 0);
+$('hT1L').textContent = yr ? 'Media anual' : 'Media mensual (12 meses)';
+$('hT1').textContent = eur0.format(media);
 const mxI = vals.length ? vals.indexOf(Math.max(...vals)) : -1;
 $('hT2').textContent = mxI < 0 ? '—' : eur0.format(vals[mxI]);
 $('hT3').textContent = sel.length;
-$('hTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes'}</span>${keys.length ? `<span class="legend"><span><i class="a"></i>${yr ? 'media anual' : 'media mensual'} ${eur0.format(total / keys.length)}</span></span>` : ''}`;
-hist.ctx = { keys, vals, yr, cy, hm, lbl, items:sel, key, avg:keys.length ? total / keys.length : 0 };
+$('hTitle').innerHTML = `<span>${yr ? 'Por año' : 'Por mes'}</span>${keys.length ? `<span class="legend"><span><i class="a"></i>${yr ? 'media anual' : 'media 12 meses'} ${eur0.format(media)}</span></span>` : ''}`;
+hist.ctx = { keys, vals, yr, cy, hm, lbl, items:sel, key, avg:media };
 hist.sel = keys.length - 1;
 dibujarHist(true);
 }
