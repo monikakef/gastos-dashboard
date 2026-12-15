@@ -1846,11 +1846,16 @@ $('sCats').innerHTML = arr.map(([n, v]) => `<div class="cat"${desg ? ' style="ma
 <div class="bar"><span style="width:${(v / mx * 100).toFixed(1)}%"></span></div></div>` + filas(n)).join('');
 }
 let chartCtx = null;
+function cortePanel(m, hm, hoyDia, dias, cur) {   // último día que se enseña: hoy en el mes en curso, o el del último gasto si es posterior
+if (m < hm) return dias;
+const ultimo = Math.max(0, ...cur.map(t => +t.d.slice(8)));
+return Math.min(dias, m === hm ? Math.max(hoyDia, ultimo) : ultimo || dias);
+}
 function pintar() {
 const m = state.month, hm = hoyStr().slice(0, 7), esActual = m === hm;
 const dias = daysIn(m);
-const corte = esActual ? Math.min(+hoyStr().slice(8), dias) : dias;
 const cur = delMes(m);
+const corte = cortePanel(m, hm, +hoyStr().slice(8), dias, cur), parcial = esActual || corte < dias;   // con gastos futuros se llega hasta su fecha
 const total = cur.reduce((s, t) => s + importe(t), 0);
 const totalCorte = sumTo(m, corte);
 const prevM = shiftMonth(m, -1);
@@ -1863,7 +1868,7 @@ $('hero').textContent = eur.format(total);
 const prevTo = sumTo(prevM, corte);
 if (prevTo > 0) {
 const diff = totalCorte - prevTo, pct = Math.round(Math.abs(diff) / prevTo * 100);
-$('delta').innerHTML = `<span class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'} ${eur0.format(Math.abs(diff))} (${pct}%)</span> ${diff > 0 ? 'más' : 'menos'} que ${esActual ? 'a día ' + corte + ' de ' + mName(prevM) : mName(prevM)}`;
+$('delta').innerHTML = `<span class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'} ${eur0.format(Math.abs(diff))} (${pct}%)</span> ${diff > 0 ? 'más' : 'menos'} que ${parcial ? 'a día ' + corte + ' de ' + mName(prevM) : mName(prevM)}`;
 } else $('delta').textContent = '';
 $('tAvg').textContent = eur0.format(total / Math.max(corte, 1));
 const pagado = (byMonth[m] || []).filter(t => state.who === 'Total' || t.paid === state.who).reduce((s, t) => s + t.total, 0);
@@ -1871,7 +1876,7 @@ $('tPaidL').textContent = state.who === 'Total' ? 'Suma pagos' : 'Has pagado';
 $('tPaid').textContent = eur0.format(pagado);
 if (esActual) { $('tFcL').textContent = 'Previsión mes'; $('tFc').textContent = eur0.format(total / Math.max(corte, 1) * dias); }
 else { $('tFcL').textContent = 'Movimientos'; $('tFc').textContent = cur.length; }
-pintarComparativa(m, corte, totalCorte, esActual, prevM, prevTo);
+pintarComparativa(m, corte, totalCorte, parcial, prevM, prevTo);
 chartCtx = { m, prevM, dias, corte };
 pintarGrafico();
 pintarCats(m, cur, total, corte);
