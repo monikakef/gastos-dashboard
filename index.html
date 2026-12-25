@@ -339,7 +339,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 </section>
 <div class="fRow hidden" id="iFRow">
 <section class="card hidden" id="iFondos" style="flex:none;max-height:36%;overflow:auto">
-<h2><span id="iFondosT">Fondos · valor estimado hoy</span><span class="label" id="iFondosNota"></span></h2>
+<h2><span id="iFondosT">Fondos · valor estimado hoy</span><span class="label" id="iFondosNota"></span><button type="button" class="btn2" id="iVerAp" style="padding:2px 10px;font-size:12px">Ver aportaciones</button></h2>
 <div id="iFondosL"></div>
 </section>
 <section class="card hidden" id="iProy" style="flex:1;min-height:170px">
@@ -425,6 +425,12 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <button type="submit" class="btn sm" id="xSave">Guardar</button>
 </div>
 </form>
+</dialog>
+<dialog id="tDlg" style="width:min(640px,94vw)">
+<h3 id="tTitulo" style="margin:0 0 4px;font-size:17px">Aportaciones</h3>
+<div id="tNota" style="font-size:12px;color:var(--ink3);margin-bottom:8px"></div>
+<div id="tTabla" style="max-height:60vh;overflow:auto"></div>
+<div class="dlgBtns"><span style="flex:1"></span><button type="button" id="tCerrar" class="btn2">Cerrar</button></div>
 </dialog>
 <dialog id="vDlg">
 <form id="vForm" autocomplete="off">
@@ -1520,6 +1526,23 @@ if (!ing.extraId || !confirm('¿Eliminar esta aportación extraordinaria? No se 
 const ok = await ingOp(() => rpc('ingresos_borrar', { p_codigo:ing.code, p_id:ing.extraId }));
 if (ok || ing.estado !== 'ok') $('xDlg').close(); else $('xErr').textContent = ing.msg;
 }
+function filasAportaciones() {   // todas las aportaciones de lo que se está viendo (o del fondo seleccionado): inicial, periódicas y extraordinarias
+const clase = claseSub(), fs = ing.fondos.filter(f => (!clase || f.clase === clase) && (!ing.fondoSel || norm(f.nombre) === ing.fondoSel));
+const porId = new Map(fs.map(f => [f.id, f]));
+const todas = [...aportesFondos(hoyStr()), ...ing.items.filter(t => t.tipo === 'inversion' && t.fondoId)];
+return todas.filter(t => porId.has(t.fondoId)).map(t => {
+const f = porId.get(t.fondoId), extra = !t.inicial && t.per === 'unica' && ing.items.some(x => x.id === t.id);
+return { d:t.d, amount:t.amount, fondo:f.nombre, fid:f.id, xid:extra ? t.id : '', tipo:t.inicial ? 'Inicial' : extra ? 'Extra' : 'Periódica', nota:extra ? t.desc || '' : '',
+saldo:f.baseValor != null && !!f.baseFecha && t.d <= f.baseFecha };
+}).sort((a, b) => b.d.localeCompare(a.d) || a.fondo.localeCompare(b.fondo, 'es'));
+}
+function pintarTabla() {
+const r = filasAportaciones(), c = 'padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top';
+$('tTitulo').textContent = 'Aportaciones · ' + r.length;
+$('tNota').textContent = 'Las extras se editan una a una. La inicial y las periódicas se cambian en la ficha del fondo (importe, fechas y frecuencia).' + (r.some(x => x.saldo) ? ' * Anterior al último saldo anotado: cambiarla no mueve el total aportado.' : '');
+$('tTabla').innerHTML = !r.length ? '<div class="empty">Todavía no hay aportaciones.</div>' : `<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr><th style="${c}">Fecha</th><th style="${c}">Fondo</th><th style="${c};text-align:right">Importe</th><th style="${c}"></th></tr></thead><tbody>`
++ r.map(x => `<tr><td style="${c};white-space:nowrap">${fmtF(x.d)}${x.saldo ? ' *' : ''}</td><td style="${c}">${esc(x.fondo)}<div style="color:var(--ink3);font-size:11.5px">${x.tipo}${x.nota ? ' · ' + esc(x.nota) : ''}</div></td><td class="num" style="${c};text-align:right;white-space:nowrap">${eur.format(x.amount)}</td><td style="${c};text-align:right"><button type="button" class="btn2" style="padding:1px 8px;font-size:11.5px" ${x.xid ? `data-xid="${esc(x.xid)}"` : `data-fid="${esc(x.fid)}"`}>${x.xid ? 'Editar' : 'Ficha'}</button></td></tr>`).join('') + '</tbody></table>';
+}
 const fmtF = d => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' });
 function leerHistorico() {   // lee lo pegado o cargado; se guarda al pulsar Guardar
 const info = $('vHistInfo'), txt = $('vHist').value;
@@ -1654,7 +1677,7 @@ return;
 $('iWho').classList.toggle('hidden', !res);   // las inversiones son siempre de Fan: sin selector de persona
 const todos = [...ing.items.flatMap(t => ocurrencias(t, hoyStr())), ...aportesFondos(hoyStr())];
 if (estado) { pintarEstado(); return; }
-if (modoFondos) { pintarFondos(); pintarProy(); return; }
+if (modoFondos) { pintarFondos(); pintarProy(); if ($('tDlg').open) pintarTabla(); return; }
 const quien = t => state.who === 'Total' || t.p === state.who;
 const catDe = t => t.cat || 'Sin categoría';
 if (res) {   // filtro por categoría de ingresos: con una elegida solo se ven esos ingresos (sin gastos, Sagunto ni inversión)
@@ -2057,6 +2080,9 @@ const r = e.target.closest('[data-i]'); if (r && ing.ctx) { ing.selKey = ing.ctx
 });
 $('iList').addEventListener('click', e => { const r = e.target.closest('[data-id]'); if (r) { if (r.dataset.xid) abrirExtra(null, r.dataset.id); else if (r.dataset.fid) abrirFondo(r.dataset.id); else abrirIng(r.dataset.id); } });
 $('iForm').addEventListener('submit', guardarIng);
+$('iVerAp').onclick = () => { pintarTabla(); $('tDlg').showModal(); };
+$('tCerrar').onclick = () => $('tDlg').close();
+$('tTabla').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.xid) abrirExtra(null, b.dataset.xid); else abrirFondo(b.dataset.fid); });
 $('fCancel').onclick = () => $('iDlg').close();
 $('iFondosL').addEventListener('click', e => {
 const re = e.target.closest('[data-retry]'); if (re) { e.preventDefault(); cargarPrecios(re.dataset.retry, true); pintarIng(); return; }
