@@ -433,6 +433,13 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <div id="tTabla" style="max-height:60vh;overflow:auto"></div>
 <div class="dlgBtns"><span style="flex:1"></span><button type="button" id="tCerrar" class="btn2">Cerrar</button></div>
 </dialog>
+<dialog id="cDlg">
+<form id="cForm" autocomplete="off">
+<h3 style="margin:0 0 10px;font-size:17px">Cargar de Tricount</h3>
+<label>Código de acceso<input type="password" id="cCod" autocomplete="current-password" required></label>
+<div class="dlgBtns"><span style="flex:1"></span><button type="button" id="cCancel" class="btn2">Cancelar</button><button type="submit" class="btn sm">Cargar</button></div>
+</form>
+</dialog>
 <dialog id="vDlg">
 <form id="vForm" autocomplete="off">
 <h3 id="vTitulo" style="margin:0 0 10px;font-size:17px">Nuevo fondo</h3>
@@ -544,7 +551,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <section class="card catsCard"><h2><span id="sCatsT">Por categoría</span><span class="label" id="sCatsN"></span></h2><div class="scroll" id="sCats"></div></section>
 </div>
 </section>
-<div class="foot"><span id="updated"></span> <button id="nuevos" class="hidden" type="button">Hay datos nuevos: cargar</button> <button id="reload">Recargar</button> <button id="logout">Salir</button></div>
+<div class="foot"><span id="updated"></span> <button id="nuevos" class="hidden" type="button">Hay datos nuevos: cargar</button> <button id="tricount" type="button">Cargar de Tricount</button> <button id="reload">Recargar</button> <button id="logout">Salir</button></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -587,12 +594,38 @@ try { const n = await descifrar(claveSesion); if (Date.parse(n.generated) > Date
 }
 document.addEventListener('visibilitychange', revisarNovedades);
 setInterval(revisarNovedades, 5 * 60e3);
+// «Cargar de Tricount»: trae el grupo principal al momento (Sagunto y Boda siguen con la actualización automática)
+function ponerFresco(f) { for (const k of ['title', 'members', 'transactions', 'generated']) DATA[k] = f[k]; }
+function frescoGuardado() {
+let f = null; try { f = JSON.parse(LS('gFresco') || 'null'); } catch (e) {}
+if (f && Array.isArray(f.transactions) && Date.parse(f.generated) > Date.parse(DATA.generated)) ponerFresco(f);
+else if (f) LSset('gFresco', null);   // la actualización automática ya lo ha alcanzado
+}
+async function cargarTricount(codigo) {
+const b = $('tricount'); b.disabled = true; b.textContent = 'Cargando…';
+try {
+const f = await llamarGasto({ accion:'leer', codigo });
+if (!ing.code) { ing.code = codigo; LSset('ingCode', codigo); }
+const antes = DATA.transactions.length, n = f.transactions.length, idsAntes = new Set(DATA.transactions.map(t => String(t.id)));
+if (!n || (antes - n > 5 && n < antes * .9)) throw new Error(`Tricount ha devuelto ${n} movimientos y había ${antes}: no se cargan.`);
+const nuevos = f.transactions.filter(t => !idsAntes.has(String(t.id))).length;
+ponerFresco(f);
+if (LS('pw')) LSset('gFresco', JSON.stringify({ title:f.title, members:f.members, transactions:f.transactions, generated:f.generated }));
+indexar(); months = [...new Set([...GASTOS.map(t => ym(t.d)), hoyStr().slice(0, 7)])].sort(); firstMonth = months[0];
+if (!months.includes(state.month)) state.month = hoyStr().slice(0, 7);
+pintarActualizado(); $('stale').classList.add('hidden'); pintar(); if (sag.view === 'hist') pintarHist();
+avisoGasto(nuevos ? `Cargado de Tricount: ${nuevos} movimiento${nuevos === 1 ? '' : 's'} nuevo${nuevos === 1 ? '' : 's'}.` : 'Cargado de Tricount: no hay movimientos nuevos.', null);
+} catch (e) { avisoGasto(e.message, null); }
+b.disabled = false; b.textContent = 'Cargar de Tricount';
+}
+const pintarActualizado = () => $('updated').textContent = 'Actualizado ' + new Date(DATA.generated).toLocaleString('es-ES', { dateStyle:'short', timeStyle:'short' }) + ' ·';
 async function entrar(pw, remember) {
 $('err').textContent = '';
 try { DATA = await descifrar(pw); }
 catch (e) { $('err').textContent = e.message.startsWith('No se') ? e.message : 'Contraseña incorrecta'; LSset('pw', null); return false; }
 if (remember) LSset('pw', pw);
 claveSesion = pw;
+frescoGuardado();
 pendAplicar();
 iniciar();
 return true;
@@ -642,7 +675,7 @@ const set = new Set(GASTOS.map(t => ym(t.d))); set.add(hm);
 months = [...set].sort();
 firstMonth = months[0];
 state.month = hm;
-$('updated').textContent = 'Actualizado ' + new Date(DATA.generated).toLocaleString('es-ES', { dateStyle:'short', timeStyle:'short' }) + ' ·';
+pintarActualizado();
 { const gen = new Date(DATA.generated), horas = (Date.now() - gen) / 36e5, st = $('stale');   // aviso si Tricount lleva sin actualizarse (la web se regenera varias veces al día)
 st.classList.toggle('hidden', !(horas > 18));
 if (horas > 18) st.textContent = '⚠️ Los gastos no se actualizan desde el ' + gen.toLocaleString('es-ES', { dateStyle:'medium', timeStyle:'short' }) + ' (hace ' + (horas >= 48 ? Math.floor(horas / 24) + ' días' : Math.round(horas) + ' h') + '). Es posible que Tricount no esté respondiendo: lo que ves puede no incluir los últimos gastos.'; }
@@ -2156,7 +2189,10 @@ $('sPrev').onclick = () => { sag.month = sag.months[sag.months.indexOf(sag.month
 $('sNext').onclick = () => { sag.month = sag.months[sag.months.indexOf(sag.month) + 1]; pintarSagunto(); };
 $('reload').onclick = () => location.reload();
 $('nuevos').onclick = () => location.reload();
-$('logout').onclick = () => { LSset('pw', null); LSset('ingCode', null); location.reload(); };
+$('tricount').onclick = () => { if (ing.code) cargarTricount(ing.code); else { $('cCod').value = ''; $('cDlg').showModal(); } };
+$('cForm').addEventListener('submit', e => { e.preventDefault(); const c = $('cCod').value.trim(); $('cDlg').close(); if (c) cargarTricount(c); });
+$('cCancel').onclick = () => $('cDlg').close();
+$('logout').onclick = () => { LSset('gFresco', null); LSset('pw', null); LSset('ingCode', null); location.reload(); };
 const saved = LS('pw');
 if (saved) entrar(saved, true);
 </script>
