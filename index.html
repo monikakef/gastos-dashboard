@@ -2075,11 +2075,14 @@ $('iPrevY').onclick = () => { ing.anio = String(+ing.anio - 1); ing.selKey = nul
 $('iNextY').onclick = () => { ing.anio = String(+ing.anio + 1); ing.selKey = null; ing.fresh = true; pintarIng(); };
 $('iAdd').onclick = () => (modoIng() === 'ingreso' && ing.rsub === 'estado' && vistaFan()) ? abrirPat(null, ing.esub === 'largo' ? 'largo' : 'cuenta') : modoIng() === 'inversion' ? abrirFondo(null, ing.sub === 'planes' ? 'plan' : 'fondo') : abrirIng(null);
 $('iChange').onclick = cambiarCodigo;
-$('iCopia').onclick = () => {   // copia propia de lo que vive en Supabase (sin cifrar: se queda en este dispositivo)
+$('iCopia').onclick = async () => {   // copia propia de lo que vive en Supabase (sin cifrar: se queda en este dispositivo)
+try {
+const [ingresos, fondos, patrimonio] = await Promise.all(['ingresos_listar', 'fondos_listar', 'patrimonio_listar'].map(n => rpc(n, { p_codigo:ing.code })));
 const a = document.createElement('a');
-a.href = URL.createObjectURL(new Blob([JSON.stringify({ fecha:hoyStr(), ingresos:ing.items, fondos:ing.fondos, patrimonio:ing.pat }, null, 1)], { type:'application/json' }));
-a.download = 'copia-inversiones-' + hoyStr() + '.json';
+a.href = URL.createObjectURL(new Blob([JSON.stringify({ fecha:hoyStr(), ingresos, fondos, patrimonio })], { type:'application/json' }));
+a.download = 'inversiones-' + hoyStr() + '.json';
 a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+} catch (e) { alert('No se pudo descargar la copia: ' + e.message); }
 };
 $('iRows').addEventListener('submit', e => { if (e.target.id === 'iCodeForm') enviarCodigo(e); });
 $('iRows').addEventListener('click', e => {
