@@ -6,6 +6,11 @@ on:
     - cron: "17 */3 * * *"
     - cron: "47 1-23/3 * * *"
   workflow_dispatch:
+    inputs:
+      forzar:
+        description: Publicar aunque lleguen muchos menos movimientos (si has borrado gastos a propósito)
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -33,12 +38,13 @@ jobs:
           TRICOUNT_KEY_SAGUNTO: ${{ secrets.TRICOUNT_KEY_SAGUNTO }}
           TRICOUNT_KEY_BODA: ${{ secrets.TRICOUNT_KEY_BODA }}
           DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
+          FORZAR: ${{ inputs.forzar }}
         run: |
-          if python fetch_tricount.py transactions.json && { [ -z "$TRICOUNT_KEY_SAGUNTO" ] || python fetch_tricount.py sagunto.json --key-env=TRICOUNT_KEY_SAGUNTO; } && { [ -z "$TRICOUNT_KEY_BODA" ] || python fetch_tricount.py boda.json --key-env=TRICOUNT_KEY_BODA; }; then
+          if python fetch_tricount.py transactions.json && { [ -z "$TRICOUNT_KEY_SAGUNTO" ] || python fetch_tricount.py sagunto.json --key-env=TRICOUNT_KEY_SAGUNTO; } && { [ -z "$TRICOUNT_KEY_BODA" ] || python fetch_tricount.py boda.json --key-env=TRICOUNT_KEY_BODA; } && python comprobar.py transactions.json sagunto.json boda.json; then
             python build.py transactions.json sagunto.json boda.json
           else
             # Tricount no responde: se publica igualmente la web con el último data.json ya publicado (sigue cifrado)
-            echo "::warning::No se pudo descargar de Tricount; se reutiliza el último data.json publicado"
+            echo "::warning::Tricount falló o devolvió datos sospechosos; se reutiliza el último data.json publicado"
             mkdir -p site
             curl -fsS https://monikakef.github.io/gastos-dashboard/data.json -o site/data.json
             cp index.html icon.svg icon-192.png icon-512.png apple-touch-icon.png manifest.webmanifest site/

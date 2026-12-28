@@ -323,6 +323,7 @@ svg.animL path { animation:gRevelar 2.2s cubic-bezier(.3,.6,.3,1) both; animatio
 <div class="seg hidden" id="iHRango" role="group" aria-label="Periodo del histórico"><button data-hr="7d" aria-pressed="false">7 días</button><button data-hr="1m" aria-pressed="true">1 mes</button><button data-hr="3m" aria-pressed="false">3 meses</button><button data-hr="1y" aria-pressed="false">1 año</button><button data-hr="3y" aria-pressed="false">3 años</button></div>
 <button class="btn sm" id="iAdd" type="button">+ Añadir ingreso</button>
 <button class="btn2 hidden" id="iChange" type="button" title="Cambiar el código de acceso a los ingresos">Cambiar código</button>
+<button class="btn2 hidden" id="iCopia" type="button" title="Descargar ingresos, fondos y patrimonio en un archivo">Descargar copia</button>
 <select id="iCatF" class="sort hidden" aria-label="Filtrar ingresos por categoría" style="font-size:13px;padding:6px 8px;margin-left:auto"></select>
 </div>
 <div id="iMsg" class="card hidden" style="flex:none;color:var(--bad);font-size:13px"></div>
@@ -1654,6 +1655,7 @@ $('iAdd').disabled = ing.estado !== 'ok'; $('iAdd').textContent = !res && ing.su
 $('iAdd').classList.toggle('hidden', (!res && ing.sub === 'resumen') || (estado && ing.rsub === 'sim'));
 if (estado) $('iAdd').textContent = '+ Añadir fila';   // el resumen de inversiones solo se consulta
 $('iChange').classList.toggle('hidden', ing.estado !== 'ok');
+$('iCopia').classList.toggle('hidden', ing.estado !== 'ok');
 $('iCatF').classList.toggle('hidden', !(res && ing.estado === 'ok' && !estado));
 $('iListT').textContent = X.lista;
 const modoFondos = !res && ['fondos', 'planes', 'resumen'].includes(ing.sub) && ing.estado === 'ok';
@@ -2073,6 +2075,12 @@ $('iPrevY').onclick = () => { ing.anio = String(+ing.anio - 1); ing.selKey = nul
 $('iNextY').onclick = () => { ing.anio = String(+ing.anio + 1); ing.selKey = null; ing.fresh = true; pintarIng(); };
 $('iAdd').onclick = () => (modoIng() === 'ingreso' && ing.rsub === 'estado' && vistaFan()) ? abrirPat(null, ing.esub === 'largo' ? 'largo' : 'cuenta') : modoIng() === 'inversion' ? abrirFondo(null, ing.sub === 'planes' ? 'plan' : 'fondo') : abrirIng(null);
 $('iChange').onclick = cambiarCodigo;
+$('iCopia').onclick = () => {   // copia propia de lo que vive en Supabase (sin cifrar: se queda en este dispositivo)
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([JSON.stringify({ fecha:hoyStr(), ingresos:ing.items, fondos:ing.fondos, patrimonio:ing.pat }, null, 1)], { type:'application/json' }));
+a.download = 'copia-inversiones-' + hoyStr() + '.json';
+a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 $('iRows').addEventListener('submit', e => { if (e.target.id === 'iCodeForm') enviarCodigo(e); });
 $('iRows').addEventListener('click', e => {
 if (e.target.id === 'iRetry') { ingCargar(true); return; }

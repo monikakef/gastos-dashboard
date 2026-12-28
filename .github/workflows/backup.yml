@@ -33,6 +33,7 @@ jobs:
           if [ -n "$TRICOUNT_KEY_BODA" ]; then
             python fetch_tricount.py boda.json --key-env=TRICOUNT_KEY_BODA
           fi
+          python comprobar.py transactions.json sagunto.json boda.json
           python build.py transactions.json sagunto.json boda.json
           mkdir backup
           cp site/data.json "backup/data-$(date -u +%F).json"
